@@ -53,12 +53,12 @@ notification/   notifications, delivery, read tracking
 web/            controllers, DTOs, SSE
 ```
 
-Each module appears with the step that introduces it. Module boundaries will be enforced by the
-build rather than by convention.
+Each module appears with the step that introduces it. Module boundaries are enforced by the
+build, not by convention.
 
 ## Status
 
-Early development. The build, the Flyway baseline and the Testcontainers harness are in place.
-Module boundaries and the schedule model come next.
+Early development. The build, the Flyway baseline, the Testcontainers harness and the module
+boundaries are in place. The schedule model comes next.
 
 Each commit names the step it completes, so the commit history is the progress record.
