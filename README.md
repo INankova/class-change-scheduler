@@ -53,8 +53,12 @@ notification/   notifications, delivery, read tracking
 web/            controllers, DTOs, SSE
 ```
 
-Module boundaries are checked by the build. Each module appears with the step that introduces it.
+Each module appears with the step that introduces it. Module boundaries will be enforced by the
+build rather than by convention.
 
 ## Status
 
-Early development. Current progress is tracked in the GitHub milestones.
+Early development. The build, the Flyway baseline and the Testcontainers harness are in place.
+Module boundaries and the schedule model come next.
+
+Each commit names the step it completes, so the commit history is the progress record.
