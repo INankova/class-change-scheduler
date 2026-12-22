@@ -7,11 +7,13 @@ import org.springframework.modulith.core.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.modulith.docs.Documenter;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ModularityTest {
 
-    private static final ApplicationModules MODULES = ApplicationModules.of(Application.class);
+    private static final ApplicationModules MODULES =
+            ApplicationModules.of(Application.class, resideInAPackage("com.classchange.config.."));
 
     private static final List<String> EXPECTED_MODULES = List.of(
             "identity",

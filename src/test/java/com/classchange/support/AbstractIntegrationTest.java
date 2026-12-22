@@ -9,7 +9,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest
-@Import(AbstractIntegrationTest.Containers.class)
+@Import({ AbstractIntegrationTest.Containers.class, FixedClockConfig.class })
 public abstract class AbstractIntegrationTest {
 
     @TestConfiguration(proxyBeanMethods = false)
