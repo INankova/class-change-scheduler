@@ -1,0 +1,55 @@
+name: Дефект
+description: Проблем във вече мърджнат код
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: expected
+    attributes:
+      label: Какво очаквах
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Какво се случи
+      description: Залепи изхода, не го преразказвай.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Как се възпроизвежда
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: input
+    id: failing-test
+    attributes:
+      label: Провалящ се тест
+      description: >
+        Поправката започва с тест, който се проваля. Ако още няма такъв, остави
+        празно — първата задача по този issue е да се напише.
+      placeholder: "RoomBookingConcurrencyTest#releasedBookingDoesNotBlock"
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Модул
+      options:
+        - identity
+        - scheduling
+        - availability
+        - makeup
+        - announcement
+        - notification
+        - web
+        - build
+    validations:
+      required: true

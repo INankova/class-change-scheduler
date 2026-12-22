@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/classchange
+    username: classchange
+    password: classchange
+
+logging:
+  level:
+    com.classchange: DEBUG

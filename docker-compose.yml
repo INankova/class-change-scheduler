@@ -1,0 +1,40 @@
+# Local development environment.
+# Tests do NOT use this — they start their own container (Testcontainers, S0.2).
+# This is for running the app by hand and for poking at the database.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: ccs-postgres
+    environment:
+      POSTGRES_DB: classchange
+      POSTGRES_USER: classchange
+      POSTGRES_PASSWORD: classchange
+      # Keep the container in UTC. The campus zone lives in term.zone_id,
+      # never in the database session zone. See docs/design.md §8.1.
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - ccs-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U classchange -d classchange"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Catches outgoing mail in development. Web UI on http://localhost:8025
+  # Used from M3 onwards; harmless to leave running before that.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ccs-mailpit
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # web UI
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+volumes:
+  ccs-pgdata:

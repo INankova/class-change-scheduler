@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: class-change-scheduler
+
+  # Virtual threads: the SSE connections and the email dispatcher are both
+  # IO-bound and numerous, which is exactly the workload these exist for.
+  # See docs/design.md §3.
+  threads:
+    virtual:
+      enabled: true
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+
+server:
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+logging:
+  level:
+    com.classchange: INFO
+
+# Application settings. Every value here is a policy decision from the design
+# document, not a magic number — each carries the section it comes from.
+classchange:
+  suggestion:
+    # docs/design.md §5.2
+    window-teaching-days: 15
+    min-notice-hours: 48
+    # docs/design.md §5.6 — weights must sum to 1.0, asserted at startup
+    weights:
+      attendance: 0.32
+      recency: 0.18
+      adjacency: 0.14
+      time-of-day: 0.10
+      room-fit: 0.08
+      instructor-preference: 0.08
+      load-balance: 0.06
+      travel: 0.04
+    # docs/design.md §5.7
+    attendance-floor: 0.85
+    max-candidates: 5
+    proposal-ttl: PT2H
+  notification:
+    # docs/design.md §6.2 and §6.4
+    makeup-hold: PT30M
+    undo-grace: PT10S
+    coalesce-window: PT5M
+    urgency-threshold: PT24H
+    quiet-hours-from: "22:00"
+    quiet-hours-to: "07:00"
+    reminder-min-interval: PT12H

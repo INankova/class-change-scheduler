@@ -1,0 +1,60 @@
+# Class Change & Make-up Scheduler
+
+Instructors announce an absence, a cancellation, a reschedule, or a make-up session. The system
+works out who is affected from the class schedule, notifies them in the app and by email, and
+tracks who has read it.
+
+When a session is cancelled, an algorithm proposes make-up slots ranked by suitability — slots
+where the instructor and every affected student group are free and a room with enough capacity
+is available.
+
+## Built with
+
+- Java 25, Spring Boot 4, Spring Modulith
+- PostgreSQL 17, Flyway
+- React 19 + TypeScript (from M5)
+- JUnit 5, Testcontainers, jqwik, ArchUnit
+
+## Running it
+
+You need JDK 25 and Docker. Maven is not required — the wrapper fetches its own version.
+
+```powershell
+docker compose up -d
+```
+
+```powershell
+.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+| | |
+|---|---|
+| Application | http://localhost:8080 |
+| Health | http://localhost:8080/actuator/health |
+| Captured email (from M3) | http://localhost:8025 |
+
+Build and test:
+
+```powershell
+.\mvnw.cmd verify
+```
+
+## Layout
+
+Packages live under `com.classchange`:
+
+```
+identity/       people, groups, membership with validity dates
+scheduling/     terms, calendar, courses, sessions, rooms, bookings
+availability/   the schedule projected for the algorithm
+makeup/         the slot suggestion algorithm
+announcement/   the change workflow
+notification/   notifications, delivery, read tracking
+web/            controllers, DTOs, SSE
+```
+
+Module boundaries are checked by the build. Each module appears with the step that introduces it.
+
+## Status
+
+Early development. Current progress is tracked in the GitHub milestones.

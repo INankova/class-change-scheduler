@@ -1,0 +1,65 @@
+name: Стъпка от наръчника
+description: Планирана стъпка от HANDBOOK.md
+title: "S?.? — "
+labels: ["step"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Тялото на issue-то е copy-paste от секцията на стъпката в `HANDBOOK.md`.
+        Ако стъпката не съществува в наръчника — първо я добави там.
+
+  - type: input
+    id: handbook
+    attributes:
+      label: Секция в наръчника
+      placeholder: "HANDBOOK.md → S1.4"
+    validations:
+      required: true
+
+  - type: input
+    id: design
+    attributes:
+      label: Секция в дизайна
+      placeholder: "docs/design.md §8.2"
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Цел
+      description: Едно изречение — какво съществува след стъпката.
+    validations:
+      required: true
+
+  - type: textarea
+    id: files
+    attributes:
+      label: Файлове
+      description: Точен списък — нови и променени.
+      render: text
+
+  - type: textarea
+    id: tests
+    attributes:
+      label: Тестове (първо)
+      description: Кои тестове се пишат преди кода и какво доказват.
+
+  - type: textarea
+    id: done
+    attributes:
+      label: Готово когато
+      description: Чеклист. Това е най-важното поле в issue-то.
+      value: |
+        - [ ] `./mvnw -q verify` минава
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+
+  - type: input
+    id: verify
+    attributes:
+      label: Команда за проверка
+      placeholder: "./mvnw -q -Dtest=RoomBookingConcurrencyTest verify"
+    validations:
+      required: true

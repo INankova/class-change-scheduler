@@ -1,0 +1,38 @@
+target/
+
+# .mvn/wrapper/maven-wrapper.properties MUST be committed — it pins the Maven
+# version for everyone. The wrapper is the "only-script" variant, so there is
+# no jar to commit.
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Front end (from M5)
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Working documents kept outside the repo (design, handbook)
+.local/
+
+# Local config and secrets — never commit
+application-local-secrets.yml
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
