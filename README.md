@@ -58,7 +58,7 @@ build, not by convention.
 
 ## Status
 
-Early development. The build, the Flyway baseline, the Testcontainers harness and the module
-boundaries are in place. The schedule model comes next.
+Early development. The foundation is in place — build, migrations, module boundaries, injected
+clock — and the domain model has started with people, groups and temporal membership.
 
 Each commit names the step it completes, so the commit history is the progress record.

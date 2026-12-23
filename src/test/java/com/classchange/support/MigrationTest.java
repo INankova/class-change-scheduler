@@ -14,12 +14,20 @@ class MigrationTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void baselineMigrationIsApplied() {
-        List<String> versions = jdbc.queryForList(
-                "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
-                String.class);
+    void everyMigrationSucceeded() {
+        List<String> failed = jdbc.queryForList(
+                "SELECT version FROM flyway_schema_history WHERE NOT success", String.class);
 
-        assertThat(versions).containsExactly("1");
+        assertThat(failed).isEmpty();
+    }
+
+    @Test
+    void theBaselineRunsFirstAndSomethingRan() {
+        List<String> versions = jdbc.queryForList(
+                "SELECT version FROM flyway_schema_history ORDER BY installed_rank", String.class);
+
+        assertThat(versions).isNotEmpty();
+        assertThat(versions.getFirst()).isEqualTo("1");
     }
 
     @Test
