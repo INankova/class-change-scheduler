@@ -58,7 +58,12 @@ build, not by convention.
 
 ## Status
 
-Early development. The foundation is in place — build, migrations, module boundaries, injected
-clock — and the domain model has started with people, groups and temporal membership.
+Early development. The timetable is complete: people and groups with dated membership, terms and
+the academic calendar, rooms with features and capacity, bookings the database itself keeps from
+overlapping, and recurring class series that materialise into sessions across daylight-saving
+changes. A demo term loads from a fixture, and instructors can read their week over HTTP.
+
+Nothing announces anything yet. Cancellations, notifications and the make-up suggestion algorithm
+are the next three milestones.
 
 Each commit names the step it completes, so the commit history is the progress record.

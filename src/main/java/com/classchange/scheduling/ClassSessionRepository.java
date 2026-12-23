@@ -4,8 +4,27 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID> {
 
     List<ClassSession> findBySeriesIdOrderByStartsAt(UUID seriesId);
+
+    @Query("""
+            SELECT new com.classchange.scheduling.ScheduledHour(
+                s.id, c.code, c.title, s.startsAt, s.endsAt, s.localDate, s.localStartTime,
+                s.zoneId, s.status, r.code)
+            FROM ClassSession s
+            JOIN ClassSeries ser ON ser.id = s.seriesId
+            JOIN Course c ON c.id = ser.courseId
+            LEFT JOIN RoomBooking b ON b.id = s.roomBookingId
+            LEFT JOIN Room r ON r.id = b.roomId
+            WHERE s.instructorId = :instructorId
+              AND s.localDate BETWEEN :from AND :to
+            ORDER BY s.startsAt, c.code
+            """)
+    List<ScheduledHour> findWeekOf(@Param("instructorId") UUID instructorId,
+                                   @Param("from") java.time.LocalDate from,
+                                   @Param("to") java.time.LocalDate to);
 }
