@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface StudentRepository extends JpaRepository<Student, UUID> {
 
+    java.util.Optional<Student> findByEmail(String email);
+
     @Query("""
             SELECT DISTINCT m.student
             FROM GroupMembership m

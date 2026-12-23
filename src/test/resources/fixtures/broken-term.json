@@ -1,0 +1,30 @@
+{
+  "term": {
+    "name": "Broken term",
+    "zoneId": "Europe/Sofia",
+    "startDate": "2026-02-16",
+    "endDate": "2026-02-27",
+    "holidays": []
+  },
+  "buildings": ["NORTH"],
+  "travel": [],
+  "rooms": [
+    { "code": "N-101", "building": "NORTH", "capacity": 30, "features": [] }
+  ],
+  "instructors": [
+    { "email": "p.ivanov@example.edu", "maxDailyContactHours": 6 }
+  ],
+  "groups": [
+    { "code": "CS-2A", "size": 4 }
+  ],
+  "shared": [],
+  "courses": [
+    { "code": "DB101", "title": "Databases" }
+  ],
+  "series": [
+    { "course": "DB101", "instructor": "p.ivanov@example.edu", "dayOfWeek": "TUESDAY",
+      "startTime": "10:00", "durationMinutes": 90, "room": "N-999",
+      "groups": ["CS-2A"], "requiredFeatures": [] }
+  ],
+  "externalBookings": []
+}

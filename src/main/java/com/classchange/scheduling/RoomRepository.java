@@ -13,6 +13,8 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
 
     List<Room> findByCapacityGreaterThanEqualOrderByCapacityAsc(int minCapacity);
 
+    java.util.Optional<Room> findByBuildingIdAndCode(UUID buildingId, String code);
+
     @Query("""
             SELECT r FROM Room r JOIN r.features f
             WHERE r.capacity >= :minCapacity AND f IN :required

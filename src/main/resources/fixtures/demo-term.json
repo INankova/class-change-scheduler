@@ -1,0 +1,99 @@
+{
+  "term": {
+    "name": "Spring 2026",
+    "zoneId": "Europe/Sofia",
+    "startDate": "2026-02-16",
+    "endDate": "2026-06-05",
+    "holidays": ["2026-04-10", "2026-05-01", "2026-05-06"]
+  },
+  "buildings": ["NORTH", "SOUTH", "ANNEXE"],
+  "travel": [
+    { "from": "NORTH", "to": "SOUTH", "minutes": 12 },
+    { "from": "SOUTH", "to": "NORTH", "minutes": 12 },
+    { "from": "NORTH", "to": "ANNEXE", "minutes": 18 },
+    { "from": "ANNEXE", "to": "NORTH", "minutes": 18 }
+  ],
+  "rooms": [
+    { "code": "N-101", "building": "NORTH", "capacity": 120, "features": ["PROJECTOR", "LECTURE_CAPTURE"] },
+    { "code": "N-102", "building": "NORTH", "capacity": 60, "features": ["PROJECTOR"] },
+    { "code": "N-103", "building": "NORTH", "capacity": 40, "features": ["PROJECTOR"] },
+    { "code": "N-104", "building": "NORTH", "capacity": 30, "features": [] },
+    { "code": "N-105", "building": "NORTH", "capacity": 90, "features": ["PROJECTOR", "ACCESSIBLE"] },
+    { "code": "N-201", "building": "NORTH", "capacity": 25, "features": ["WHITEBOARD_WALL"] },
+    { "code": "N-202", "building": "NORTH", "capacity": 35, "features": ["PROJECTOR"] },
+    { "code": "S-101", "building": "SOUTH", "capacity": 200, "features": ["PROJECTOR", "LECTURE_CAPTURE", "ACCESSIBLE"] },
+    { "code": "S-102", "building": "SOUTH", "capacity": 80, "features": ["PROJECTOR"] },
+    { "code": "S-103", "building": "SOUTH", "capacity": 45, "features": [] },
+    { "code": "S-104", "building": "SOUTH", "capacity": 60, "features": ["PROJECTOR", "ACCESSIBLE"] },
+    { "code": "S-201", "building": "SOUTH", "capacity": 30, "features": [] },
+    { "code": "S-202", "building": "SOUTH", "capacity": 50, "features": ["PROJECTOR"] },
+    { "code": "S-203", "building": "SOUTH", "capacity": 24, "features": ["WHITEBOARD_WALL"] },
+    { "code": "A-101", "building": "ANNEXE", "capacity": 40, "features": ["LAB", "PROJECTOR"] },
+    { "code": "A-102", "building": "ANNEXE", "capacity": 36, "features": ["LAB", "PROJECTOR"] },
+    { "code": "A-103", "building": "ANNEXE", "capacity": 24, "features": ["LAB"] },
+    { "code": "A-104", "building": "ANNEXE", "capacity": 100, "features": ["PROJECTOR"] },
+    { "code": "A-105", "building": "ANNEXE", "capacity": 55, "features": ["PROJECTOR", "ACCESSIBLE"] },
+    { "code": "A-106", "building": "ANNEXE", "capacity": 20, "features": [] }
+  ],
+  "instructors": [
+    { "email": "p.ivanov@example.edu", "maxDailyContactHours": 6 },
+    { "email": "m.georgieva@example.edu", "maxDailyContactHours": 6 },
+    { "email": "k.dimitrov@example.edu", "maxDailyContactHours": 8 },
+    { "email": "r.stoyanova@example.edu", "maxDailyContactHours": 5 },
+    { "email": "v.petrov@example.edu", "maxDailyContactHours": 6 },
+    { "email": "e.nikolova@example.edu", "maxDailyContactHours": 7 }
+  ],
+  "groups": [
+    { "code": "CS-2A", "size": 32 },
+    { "code": "CS-2B", "size": 28 },
+    { "code": "CS-3A", "size": 26 },
+    { "code": "CS-3B", "size": 24 },
+    { "code": "SE-2A", "size": 30 },
+    { "code": "SE-2B", "size": 22 },
+    { "code": "DS-1A", "size": 34 },
+    { "code": "EL-STAT", "size": 18 }
+  ],
+  "shared": [
+    { "groups": ["CS-2A", "CS-2B"], "count": 12 },
+    { "groups": ["CS-3A", "EL-STAT"], "count": 10 },
+    { "groups": ["CS-3B", "EL-STAT"], "count": 8 }
+  ],
+  "courses": [
+    { "code": "DB101", "title": "Databases" },
+    { "code": "ALG101", "title": "Algorithms" },
+    { "code": "OS201", "title": "Operating Systems" },
+    { "code": "NET301", "title": "Computer Networks" },
+    { "code": "STAT210", "title": "Statistics" },
+    { "code": "SE250", "title": "Software Engineering" }
+  ],
+  "series": [
+    { "course": "DB101", "instructor": "p.ivanov@example.edu", "dayOfWeek": "TUESDAY",
+      "startTime": "10:00", "durationMinutes": 90, "room": "N-101",
+      "groups": ["CS-2A", "CS-2B"], "requiredFeatures": ["PROJECTOR"] },
+    { "course": "ALG101", "instructor": "m.georgieva@example.edu", "dayOfWeek": "THURSDAY",
+      "startTime": "14:00", "durationMinutes": 90, "room": "N-102",
+      "groups": ["CS-2A", "CS-2B"], "requiredFeatures": ["PROJECTOR"] },
+    { "course": "OS201", "instructor": "k.dimitrov@example.edu", "dayOfWeek": "MONDAY",
+      "startTime": "09:00", "durationMinutes": 120, "room": "A-101",
+      "groups": ["CS-3A", "CS-3B"], "requiredFeatures": ["LAB"] },
+    { "course": "NET301", "instructor": "k.dimitrov@example.edu", "dayOfWeek": "WEDNESDAY",
+      "startTime": "13:00", "durationMinutes": 120, "room": "A-102",
+      "groups": ["CS-3A", "CS-3B"], "requiredFeatures": ["LAB"] },
+    { "course": "STAT210", "instructor": "r.stoyanova@example.edu", "dayOfWeek": "TUESDAY",
+      "startTime": "14:00", "durationMinutes": 90, "room": "N-103",
+      "groups": ["EL-STAT"], "requiredFeatures": ["PROJECTOR"] },
+    { "course": "SE250", "instructor": "v.petrov@example.edu", "dayOfWeek": "MONDAY",
+      "startTime": "14:00", "durationMinutes": 90, "room": "S-102",
+      "groups": ["SE-2A", "SE-2B"], "requiredFeatures": ["PROJECTOR"] },
+    { "course": "DB101", "instructor": "p.ivanov@example.edu", "dayOfWeek": "FRIDAY",
+      "startTime": "10:00", "durationMinutes": 90, "room": "S-101",
+      "groups": ["DS-1A"], "requiredFeatures": ["PROJECTOR"] },
+    { "course": "ALG101", "instructor": "e.nikolova@example.edu", "dayOfWeek": "WEDNESDAY",
+      "startTime": "09:00", "durationMinutes": 90, "room": "S-104",
+      "groups": ["SE-2A"], "requiredFeatures": ["PROJECTOR"] }
+  ],
+  "externalBookings": [
+    { "room": "A-101", "date": "2026-03-16", "startTime": "09:00", "durationMinutes": 180 },
+    { "room": "N-101", "date": "2026-05-19", "startTime": "09:00", "durationMinutes": 240 }
+  ]
+}
