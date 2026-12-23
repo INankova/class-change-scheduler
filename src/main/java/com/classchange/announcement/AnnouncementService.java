@@ -3,18 +3,23 @@ package com.classchange.announcement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.Duration;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Set;
 import java.util.UUID;
 
 import com.classchange.announcement.events.ChangeAnnounced;
 import com.classchange.announcement.events.ChangeFacts;
+import com.classchange.announcement.events.MovedTo;
 import com.classchange.announcement.events.ChangeWithdrawn;
 import com.classchange.scheduling.AffectedAudience;
 import com.classchange.scheduling.AffectedStudent;
 import com.classchange.scheduling.AffectedStudentsService;
 import com.classchange.scheduling.ClassSession;
 import com.classchange.scheduling.ClassSessionRepository;
+import com.classchange.scheduling.Room;
+import com.classchange.scheduling.RoomRepository;
 import com.classchange.scheduling.ScheduledHour;
 import com.classchange.scheduling.SessionStatus;
 import com.classchange.scheduling.UnknownSessionException;
@@ -34,15 +39,17 @@ public class AnnouncementService {
     private final ClassSessionRepository sessions;
     private final ChangeAnnouncementRepository announcements;
     private final ApplicationEventPublisher events;
+    private final RoomRepository rooms;
     private final Clock clock;
 
     AnnouncementService(AffectedStudentsService affected, ClassSessionRepository sessions,
                         ChangeAnnouncementRepository announcements,
-                        ApplicationEventPublisher events, Clock clock) {
+                        ApplicationEventPublisher events, RoomRepository rooms, Clock clock) {
         this.affected = affected;
         this.sessions = sessions;
         this.announcements = announcements;
         this.events = events;
+        this.rooms = rooms;
         this.clock = clock;
     }
 
@@ -100,6 +107,25 @@ public class AnnouncementService {
         events.publishEvent(new ChangeWithdrawn(announcementId, instructorId));
     }
 
+    private MovedTo movedTo(ChangeAnnouncement announcement, ScheduledHour hour, ZoneId zone) {
+        if (announcement.getType() != ChangeType.RESCHEDULE) {
+            return null;
+        }
+        Duration length = Duration.between(hour.startsAt(), hour.endsAt());
+        ZonedDateTime start = announcement.getNewStartsAt().atZone(zone);
+        return new MovedTo(start.toLocalDate(), start.toLocalTime(),
+                start.plus(length).toLocalTime(), roomFor(announcement, hour),
+                announcement.getNewStartsAt());
+    }
+
+    private String roomFor(ChangeAnnouncement announcement, ScheduledHour hour) {
+        return announcement.getNewRoomId() == null
+                ? hour.roomCode()
+                : rooms.findById(announcement.getNewRoomId())
+                        .map(Room::getCode)
+                        .orElse(hour.roomCode());
+    }
+
     private ChangeAnnounced describe(ChangeAnnouncement announcement, AffectedAudience audience) {
         ScheduledHour hour = sessions.describe(announcement.getSessionId())
                 .orElseThrow(() -> new UnknownSessionException(announcement.getSessionId()));
@@ -113,7 +139,8 @@ public class AnnouncementService {
                 announcement.getCoverInstructorId(),
                 audience.students().stream().map(AffectedStudent::studentId).toList(), facts,
                 announcement.getUndoDeadline(),
-                announcements.findBySessionIdOrderByCreatedAt(announcement.getSessionId()).size());
+                announcements.findBySessionIdOrderByCreatedAt(announcement.getSessionId()).size(),
+                movedTo(announcement, hour, zone));
     }
 
     private static void requireItsOwnPayload(AnnounceChange change) {

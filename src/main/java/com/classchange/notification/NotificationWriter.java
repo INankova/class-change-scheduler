@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import com.classchange.announcement.events.ChangeAnnounced;
 import com.classchange.announcement.events.ChangeFacts;
+import com.classchange.announcement.events.MovedTo;
 import com.classchange.announcement.events.ChangeWithdrawn;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -79,12 +80,19 @@ class NotificationWriter {
         return instructors;
     }
 
+    private NewTime moved(ChangeAnnounced announced) {
+        MovedTo moved = announced.movedTo();
+        return moved == null ? null : new NewTime(moved.localDate().toString(),
+                moved.localStartTime().toString(), moved.localEndTime().toString(),
+                moved.roomCode());
+    }
+
     private String render(ChangeAnnounced announced) {
         ChangeFacts facts = announced.facts();
         return json.writeValueAsString(new NoticePayload(announced.sessionId().toString(),
                 announced.revision(), facts.courseCode(), facts.courseTitle(),
                 facts.localDate().toString(), facts.localStartTime().toString(),
                 facts.localEndTime().toString(), facts.zoneId(), facts.roomCode(),
-                announced.reason(), announced.instructorMessage()));
+                announced.reason(), announced.instructorMessage(), moved(announced)));
     }
 }

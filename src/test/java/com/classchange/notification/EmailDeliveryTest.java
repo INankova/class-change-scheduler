@@ -136,6 +136,58 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aMovedClassTellsTheStudentBothTimesAndMovesTheCalendarEntry() throws Exception {
+        UUID session = aSessionWith(1);
+        Instant newStart = ZonedDateTime.of(LocalDate.of(2026, 4, 16), LocalTime.of(14, 0), SOFIA)
+                .toInstant();
+        announcements.announce(new AnnounceChange(ChangeType.RESCHEDULE, session, instructor,
+                "Room flooded", null, false, false, null, newStart, null, null));
+        testClock.advance(PAST_THE_GRACE);
+        outbox.dispatchWhatIsDue();
+
+        MimeMessage[] arrived = MAIL.getReceivedMessages();
+        Map<String, String> parts = new LinkedHashMap<>();
+        collectLeaves(arrived[0], parts);
+
+        assertThat(arrived[0].getSubject()).contains("14:00");
+        assertThat(parts.values()).anySatisfy(body -> assertThat(body).contains("10:00")
+                .contains("14:00"));
+        assertThat(parts.entrySet().stream()
+                .filter(part -> part.getKey().startsWith("text/calendar"))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no calendar part in " + parts.keySet())))
+                .contains("UID:" + session + "@example.edu")
+                .contains("DTSTART;TZID=Europe/Sofia:20260416T140000")
+                .contains("LOCATION:N-101");
+    }
+
+    @Test
+    void aMoveToAnotherRoomNamesThatRoomAndNotTheOldOne() throws Exception {
+        UUID session = aSessionWith(1);
+        UUID elsewhere = rooms.saveAndFlush(new Room("A-110",
+                buildings.saveAndFlush(new Building("ANNEX")).getId(), 40, Set.of())).getId();
+        Instant newStart = ZonedDateTime.of(LocalDate.of(2026, 4, 16), LocalTime.of(14, 0), SOFIA)
+                .toInstant();
+        announcements.announce(new AnnounceChange(ChangeType.RESCHEDULE, session, instructor,
+                "Room flooded", null, false, false, null, newStart, elsewhere, null));
+        testClock.advance(PAST_THE_GRACE);
+        outbox.dispatchWhatIsDue();
+
+        Map<String, String> parts = new LinkedHashMap<>();
+        collectLeaves(MAIL.getReceivedMessages()[0], parts);
+
+        assertThat(parts.values()).anySatisfy(body -> assertThat(body).contains("A-110"));
+        assertThat(parts.entrySet().stream()
+                .filter(part -> part.getKey().startsWith("text/calendar"))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no calendar part in " + parts.keySet())))
+                .contains("LOCATION:A-110")
+                .doesNotContain("N-101");
+    }
+
+    @Test
     void aCancelledClassCarriesACalendarFileThatNamesTheSession() throws Exception {
         UUID session = announceAndDispatch();
 

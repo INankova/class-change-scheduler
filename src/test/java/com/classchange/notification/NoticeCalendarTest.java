@@ -15,7 +15,7 @@ class NoticeCalendarTest {
 
     private static NoticePayload facts(int revision, String zone) {
         return new NoticePayload(SESSION, revision, "DB101", "Databases", "2026-04-14", "10:00",
-                "11:30", zone, "N-101", "Illness", "Sorry about this");
+                "11:30", zone, "N-101", "Illness", "Sorry about this", null);
     }
 
     private static String icsFor(NotificationKind kind, int revision) {
@@ -91,18 +91,29 @@ class NoticeCalendarTest {
     }
 
     @Test
-    void aMoveCarriesNoFileAtAllRatherThanTheTimeItUsedToBe() {
-        assertThat(NoticeCalendar.of(NotificationKind.RESCHEDULE, facts(1, "Europe/Sofia"), DOMAIN,
-                STAMP)).isEmpty();
-        assertThat(NoticeCalendar.of(NotificationKind.CANCELLATION, facts(1, "Europe/Sofia"),
-                DOMAIN, STAMP)).isPresent();
+    void aMoveCarriesTheNewTimeUnderTheSameUidSoTheEntryIsMovedNotDuplicated() {
+        NoticePayload moved = new NoticePayload(SESSION, 2, "DB101", "Databases", "2026-04-14",
+                "10:00", "11:30", "Europe/Sofia", "N-101", "Room flooded", null,
+                new NewTime("2026-04-16", "14:00", "15:30", "A-110"));
+
+        String ics = NoticeCalendar.of(NotificationKind.RESCHEDULE, moved, DOMAIN, STAMP)
+                .orElseThrow();
+
+        assertThat(ics)
+                .contains("UID:" + SESSION + "@" + DOMAIN)
+                .contains("SEQUENCE:1")
+                .contains("METHOD:REQUEST")
+                .contains("DTSTART;TZID=Europe/Sofia:20260416T140000")
+                .contains("DTEND;TZID=Europe/Sofia:20260416T153000")
+                .contains("LOCATION:A-110")
+                .doesNotContain("20260414T100000");
     }
 
     @Test
     void aLineTooLongForTheFormatIsFoldedRatherThanTruncated() {
         NoticePayload wordy = new NoticePayload(SESSION, 1, "DB101",
                 "Databases and the Theory of Relational Algebra for Second Year Students",
-                "2026-04-14", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness", null);
+                "2026-04-14", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness", null, null);
 
         Optional<String> ics = NoticeCalendar.of(NotificationKind.CANCELLATION, wordy, DOMAIN,
                 STAMP);

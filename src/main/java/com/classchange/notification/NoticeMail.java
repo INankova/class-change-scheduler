@@ -10,10 +10,17 @@ record NoticeMail(String subject, String text, String html) {
             DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
 
     static NoticeMail of(NotificationKind kind, NoticePayload facts) {
-        String when = LocalDate.parse(facts.localDate()).format(DAY) + ", "
-                + facts.localStartTime();
+        NewTime moved = kind == NotificationKind.RESCHEDULE ? facts.movedTo() : null;
+        String was = moment(facts.localDate(), facts.localStartTime());
+        String when = moved == null ? was : moment(moved.localDate(), moved.localStartTime());
+        String where = moved == null ? facts.roomCode() : moved.roomCode();
         String subject = headline(kind) + ": " + facts.courseTitle() + " — " + when;
-        return new NoticeMail(subject, text(kind, facts, when), html(kind, facts, when));
+        return new NoticeMail(subject, text(kind, facts, when, moved == null ? null : was, where),
+                html(kind, facts, when, moved == null ? null : was, where));
+    }
+
+    private static String moment(String date, String time) {
+        return LocalDate.parse(date).format(DAY) + ", " + time;
     }
 
     private static String headline(NotificationKind kind) {
@@ -25,7 +32,8 @@ record NoticeMail(String subject, String text, String html) {
         };
     }
 
-    private static String text(NotificationKind kind, NoticePayload facts, String when) {
+    private static String text(NotificationKind kind, NoticePayload facts, String when, String was,
+                               String where) {
         StringBuilder body = new StringBuilder();
         body.append(headline(kind)).append(": ").append(facts.courseTitle()).append('\n')
                 .append('\n')
@@ -33,8 +41,11 @@ record NoticeMail(String subject, String text, String html) {
                 .append(" (").append(facts.courseCode()).append(")\n")
                 .append("When:    ").append(when)
                 .append(" (").append(facts.zoneId()).append(")\n");
-        if (facts.roomCode() != null) {
-            body.append("Room:    ").append(facts.roomCode()).append('\n');
+        if (was != null) {
+            body.append("Was:     ").append(was).append('\n');
+        }
+        if (where != null) {
+            body.append("Room:    ").append(where).append('\n');
         }
         body.append("Reason:  ").append(facts.reason()).append('\n');
         if (hasSomethingToSay(facts.instructorMessage())) {
@@ -46,7 +57,8 @@ record NoticeMail(String subject, String text, String html) {
                 .toString();
     }
 
-    private static String html(NotificationKind kind, NoticePayload facts, String when) {
+    private static String html(NotificationKind kind, NoticePayload facts, String when, String was,
+                               String where) {
         StringBuilder body = new StringBuilder();
         body.append("<h2>").append(escape(headline(kind))).append(": ")
                 .append(escape(facts.courseTitle())).append("</h2>\n")
@@ -54,9 +66,11 @@ record NoticeMail(String subject, String text, String html) {
                 .append(" (").append(escape(facts.courseCode())).append(")<br>\n")
                 .append("<strong>When:</strong> ").append(escape(when))
                 .append(" (").append(escape(facts.zoneId())).append(")<br>\n");
-        if (facts.roomCode() != null) {
-            body.append("<strong>Room:</strong> ").append(escape(facts.roomCode()))
-                    .append("<br>\n");
+        if (was != null) {
+            body.append("<strong>Was:</strong> <s>").append(escape(was)).append("</s><br>\n");
+        }
+        if (where != null) {
+            body.append("<strong>Room:</strong> ").append(escape(where)).append("<br>\n");
         }
         body.append("<strong>Reason:</strong> ").append(escape(facts.reason()))
                 .append("</p>\n");

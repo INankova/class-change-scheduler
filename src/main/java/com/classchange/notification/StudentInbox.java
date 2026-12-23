@@ -60,6 +60,6 @@ public class StudentInbox {
         return new InboxItem(notice.getId(), notice.getKind(), facts.courseCode(),
                 facts.courseTitle(), facts.localDate(), facts.localStartTime(), facts.zoneId(),
                 facts.roomCode(), facts.reason(), facts.instructorMessage(), notice.getCreatedAt(),
-                notice.getReadAt(), notice.getAcknowledgedAt());
+                notice.getReadAt(), notice.getAcknowledgedAt(), facts.movedTo());
     }
 }

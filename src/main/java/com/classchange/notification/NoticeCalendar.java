@@ -24,13 +24,16 @@ final class NoticeCalendar {
 
     static Optional<String> of(NotificationKind kind, NoticePayload facts, String domain,
                                Instant stamp) {
-        if (kind == NotificationKind.RESCHEDULE || facts.sessionId() == null) {
+        NewTime moved = kind == NotificationKind.RESCHEDULE ? facts.movedTo() : null;
+        if (facts.sessionId() == null || (kind == NotificationKind.RESCHEDULE && moved == null)) {
             return Optional.empty();
         }
         ZoneId zone = ZoneId.of(facts.zoneId());
-        LocalDate date = LocalDate.parse(facts.localDate());
-        LocalDateTime start = LocalDateTime.of(date, LocalTime.parse(facts.localStartTime()));
-        LocalDateTime end = LocalDateTime.of(date, LocalTime.parse(facts.localEndTime()));
+        LocalDate date = LocalDate.parse(moved == null ? facts.localDate() : moved.localDate());
+        LocalDateTime start = LocalDateTime.of(date, LocalTime.parse(
+                moved == null ? facts.localStartTime() : moved.localStartTime()));
+        LocalDateTime end = LocalDateTime.of(date, LocalTime.parse(
+                moved == null ? facts.localEndTime() : moved.localEndTime()));
         boolean cancelling = kind == NotificationKind.CANCELLATION;
 
         StringBuilder ics = new StringBuilder();
@@ -46,8 +49,9 @@ final class NoticeCalendar {
         line(ics, "DTSTART;TZID=" + zone.getId() + ":" + LOCAL.format(start));
         line(ics, "DTEND;TZID=" + zone.getId() + ":" + LOCAL.format(end));
         line(ics, "SUMMARY:" + escape(facts.courseTitle() + " (" + facts.courseCode() + ")"));
-        if (facts.roomCode() != null) {
-            line(ics, "LOCATION:" + escape(facts.roomCode()));
+        String where = moved == null ? facts.roomCode() : moved.roomCode();
+        if (where != null) {
+            line(ics, "LOCATION:" + escape(where));
         }
         line(ics, "DESCRIPTION:" + escape(headline(kind) + " — " + facts.reason()));
         line(ics, "STATUS:" + (cancelling ? "CANCELLED" : "CONFIRMED"));

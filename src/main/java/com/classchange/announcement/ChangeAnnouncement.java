@@ -106,6 +106,14 @@ public class ChangeAnnouncement {
         return id;
     }
 
+    Instant getNewStartsAt() {
+        return newStartsAt;
+    }
+
+    UUID getNewRoomId() {
+        return newRoomId;
+    }
+
     public ChangeType getType() {
         return type;
     }

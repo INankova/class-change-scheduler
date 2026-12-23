@@ -8,7 +8,20 @@ class NoticeMailTest {
 
     private static final NoticePayload FACTS = new NoticePayload("s1", 1, "DB101", "Databases",
             "2026-01-13", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness",
-            "Sorry about this <script>alert(1)</script>");
+            "Sorry about this <script>alert(1)</script>", null);
+
+    @Test
+    void aMoveSaysTheNewTimeInTheSubjectAndKeepsBothInTheBody() {
+        NoticePayload moved = new NoticePayload("s1", 2, "DB101", "Databases", "2026-01-13",
+                "09:00", "10:30", "Europe/Sofia", "N-101", "Room flooded", null,
+                new NewTime("2026-01-14", "11:00", "12:30", "A-110"));
+
+        NoticeMail mail = NoticeMail.of(NotificationKind.RESCHEDULE, moved);
+
+        assertThat(mail.subject()).contains("Wed 14 Jan", "11:00").doesNotContain("09:00");
+        assertThat(mail.text()).contains("09:00").contains("11:00").contains("A-110");
+        assertThat(mail.html()).contains("11:00").contains("A-110");
+    }
 
     @Test
     void theSubjectSaysWhatHappenedAndWhenWithoutNeedingTheBody() {
@@ -47,7 +60,7 @@ class NoticeMailTest {
     @Test
     void aNoticeWithoutARoomOrAMessageSaysNeitherRatherThanNull() {
         NoticePayload bare = new NoticePayload("s1", 1, "DB101", "Databases", "2026-01-13", "10:00",
-                "11:30", "Europe/Sofia", null, "Illness", null);
+                "11:30", "Europe/Sofia", null, "Illness", null, null);
 
         NoticeMail mail = NoticeMail.of(NotificationKind.CANCELLATION, bare);
 
