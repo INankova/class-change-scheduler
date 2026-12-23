@@ -1,0 +1,90 @@
+package com.classchange.notification;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "notification_delivery")
+public class NotificationDelivery {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(name = "notification_id", nullable = false)
+    private UUID notificationId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private DeliveryChannel channel;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private DeliveryStatus status;
+
+    @Column(nullable = false)
+    private int attempts;
+
+    @Column(name = "last_attempt_at")
+    private Instant lastAttemptAt;
+
+    @Column(name = "next_attempt_at")
+    private Instant nextAttemptAt;
+
+    @Column(name = "provider_message_id")
+    private String providerMessageId;
+
+    @Column(name = "failure_reason")
+    private String failureReason;
+
+    protected NotificationDelivery() {
+    }
+
+    private NotificationDelivery(UUID notificationId, DeliveryChannel channel, DeliveryStatus status,
+                                 int attempts, Instant lastAttemptAt) {
+        this.notificationId = notificationId;
+        this.channel = channel;
+        this.status = status;
+        this.attempts = attempts;
+        this.lastAttemptAt = lastAttemptAt;
+    }
+
+    static NotificationDelivery inAppAlreadyThere(UUID notificationId, Instant at) {
+        return new NotificationDelivery(notificationId, DeliveryChannel.IN_APP, DeliveryStatus.SENT,
+                1, at);
+    }
+
+    static NotificationDelivery emailWaiting(UUID notificationId) {
+        return new NotificationDelivery(notificationId, DeliveryChannel.EMAIL,
+                DeliveryStatus.PENDING, 0, null);
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getNotificationId() {
+        return notificationId;
+    }
+
+    public DeliveryChannel getChannel() {
+        return channel;
+    }
+
+    public DeliveryStatus getStatus() {
+        return status;
+    }
+
+    public int getAttempts() {
+        return attempts;
+    }
+}

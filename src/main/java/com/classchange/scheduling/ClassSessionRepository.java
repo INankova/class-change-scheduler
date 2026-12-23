@@ -23,6 +23,19 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
             JOIN Course c ON c.id = ser.courseId
             LEFT JOIN RoomBooking b ON b.id = s.roomBookingId
             LEFT JOIN Room r ON r.id = b.roomId
+            WHERE s.id = :sessionId
+            """)
+    java.util.Optional<ScheduledHour> describe(@Param("sessionId") UUID sessionId);
+
+    @Query("""
+            SELECT new com.classchange.scheduling.ScheduledHour(
+                s.id, c.code, c.title, s.startsAt, s.endsAt, s.localDate, s.localStartTime,
+                s.zoneId, s.status, r.code)
+            FROM ClassSession s
+            JOIN ClassSeries ser ON ser.id = s.seriesId
+            JOIN Course c ON c.id = ser.courseId
+            LEFT JOIN RoomBooking b ON b.id = s.roomBookingId
+            LEFT JOIN Room r ON r.id = b.roomId
             WHERE s.instructorId = :instructorId
               AND s.localDate BETWEEN :from AND :to
             ORDER BY s.startsAt, c.code

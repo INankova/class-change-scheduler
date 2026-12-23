@@ -5,12 +5,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 
+import com.classchange.announcement.events.ChangeAnnounced;
+import com.classchange.announcement.events.ChangeFacts;
 import com.classchange.scheduling.AffectedAudience;
+import com.classchange.scheduling.AffectedStudent;
+import com.classchange.scheduling.ScheduledHour;
 import com.classchange.scheduling.AffectedStudentsService;
 import com.classchange.scheduling.ClassSession;
 import com.classchange.scheduling.ClassSessionRepository;
 import com.classchange.scheduling.SessionStatus;
 import com.classchange.scheduling.UnknownSessionException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +30,16 @@ public class AnnouncementService {
     private final AffectedStudentsService affected;
     private final ClassSessionRepository sessions;
     private final ChangeAnnouncementRepository announcements;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     AnnouncementService(AffectedStudentsService affected, ClassSessionRepository sessions,
-                        ChangeAnnouncementRepository announcements, Clock clock) {
+                        ChangeAnnouncementRepository announcements,
+                        ApplicationEventPublisher events, Clock clock) {
         this.affected = affected;
         this.sessions = sessions;
         this.announcements = announcements;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -66,7 +74,23 @@ public class AnnouncementService {
         } else {
             announcement.notified(now, now.plus(UNDO_WINDOW));
         }
-        return announcements.saveAndFlush(announcement);
+        ChangeAnnouncement saved = announcements.saveAndFlush(announcement);
+        if (saved.getStatus() == AnnouncementStatus.NOTIFIED) {
+            events.publishEvent(describe(saved, audience));
+        }
+        return saved;
+    }
+
+    private ChangeAnnounced describe(ChangeAnnouncement announcement, AffectedAudience audience) {
+        ScheduledHour hour = sessions.describe(announcement.getSessionId())
+                .orElseThrow(() -> new UnknownSessionException(announcement.getSessionId()));
+        ChangeFacts facts = new ChangeFacts(hour.courseCode(), hour.courseTitle(), hour.localDate(),
+                hour.localStartTime(), hour.zoneId(), hour.roomCode(), hour.startsAt());
+        return new ChangeAnnounced(announcement.getId(), announcement.getSessionId(),
+                announcement.getType().name(), announcement.getReason(),
+                announcement.getInstructorMessage(), announcement.getActorInstructorId(),
+                announcement.getCoverInstructorId(),
+                audience.students().stream().map(AffectedStudent::studentId).toList(), facts);
     }
 
     private static void requireItsOwnPayload(AnnounceChange change) {

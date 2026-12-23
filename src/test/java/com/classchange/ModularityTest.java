@@ -2,18 +2,27 @@ package com.classchange;
 
 import java.util.List;
 
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.modulith.docs.Documenter;
 
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ModularityTest {
 
     private static final ApplicationModules MODULES =
             ApplicationModules.of(Application.class, resideInAPackage("com.classchange.config.."));
+
+    private static final JavaClasses PRODUCTION_CODE = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.classchange");
 
     private static final List<String> EXPECTED_MODULES = List.of(
             "identity",
@@ -36,10 +45,13 @@ class ModularityTest {
     }
 
     @Test
-    void notificationNeverReachesIntoAnnouncement() {
-        ApplicationModule notification = MODULES.getModuleByName("notification").orElseThrow();
+    void notificationReachesAnnouncementOnlyThroughItsEvents() {
+        ArchRule rule = noClasses()
+                .that().resideInAPackage("com.classchange.notification..")
+                .should().dependOnClassesThat()
+                .resideInAPackage("com.classchange.announcement");
 
-        assertThat(notification.getAllDependencies(MODULES).containsModuleNamed("announcement")).isFalse();
+        rule.check(PRODUCTION_CODE);
     }
 
     @Test
