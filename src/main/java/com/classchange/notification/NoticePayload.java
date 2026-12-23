@@ -1,6 +1,6 @@
 package com.classchange.notification;
 
-record NoticePayload(String courseCode, String courseTitle, String localDate,
-                     String localStartTime, String zoneId, String roomCode, String reason,
-                     String instructorMessage) {
+record NoticePayload(String sessionId, int revision, String courseCode, String courseTitle,
+                     String localDate, String localStartTime, String localEndTime, String zoneId,
+                     String roomCode, String reason, String instructorMessage) {
 }

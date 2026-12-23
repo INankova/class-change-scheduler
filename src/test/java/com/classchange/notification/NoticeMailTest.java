@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class NoticeMailTest {
 
-    private static final NoticePayload FACTS = new NoticePayload("DB101", "Databases",
-            "2026-01-13", "10:00", "Europe/Sofia", "N-101", "Illness",
+    private static final NoticePayload FACTS = new NoticePayload("s1", 1, "DB101", "Databases",
+            "2026-01-13", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness",
             "Sorry about this <script>alert(1)</script>");
 
     @Test
@@ -46,8 +46,8 @@ class NoticeMailTest {
 
     @Test
     void aNoticeWithoutARoomOrAMessageSaysNeitherRatherThanNull() {
-        NoticePayload bare = new NoticePayload("DB101", "Databases", "2026-01-13", "10:00",
-                "Europe/Sofia", null, "Illness", null);
+        NoticePayload bare = new NoticePayload("s1", 1, "DB101", "Databases", "2026-01-13", "10:00",
+                "11:30", "Europe/Sofia", null, "Illness", null);
 
         NoticeMail mail = NoticeMail.of(NotificationKind.CANCELLATION, bare);
 

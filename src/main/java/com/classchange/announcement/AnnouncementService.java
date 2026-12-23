@@ -3,6 +3,7 @@ package com.classchange.announcement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
 
@@ -102,14 +103,17 @@ public class AnnouncementService {
     private ChangeAnnounced describe(ChangeAnnouncement announcement, AffectedAudience audience) {
         ScheduledHour hour = sessions.describe(announcement.getSessionId())
                 .orElseThrow(() -> new UnknownSessionException(announcement.getSessionId()));
+        ZoneId zone = ZoneId.of(hour.zoneId());
         ChangeFacts facts = new ChangeFacts(hour.courseCode(), hour.courseTitle(), hour.localDate(),
-                hour.localStartTime(), hour.zoneId(), hour.roomCode(), hour.startsAt());
+                hour.localStartTime(), hour.endsAt().atZone(zone).toLocalTime(), hour.zoneId(),
+                hour.roomCode(), hour.startsAt());
         return new ChangeAnnounced(announcement.getId(), announcement.getSessionId(),
                 announcement.getType().name(), announcement.getReason(),
                 announcement.getInstructorMessage(), announcement.getActorInstructorId(),
                 announcement.getCoverInstructorId(),
                 audience.students().stream().map(AffectedStudent::studentId).toList(), facts,
-                announcement.getUndoDeadline());
+                announcement.getUndoDeadline(),
+                announcements.findBySessionIdOrderByCreatedAt(announcement.getSessionId()).size());
     }
 
     private static void requireItsOwnPayload(AnnounceChange change) {

@@ -81,8 +81,10 @@ class NotificationWriter {
 
     private String render(ChangeAnnounced announced) {
         ChangeFacts facts = announced.facts();
-        return json.writeValueAsString(new NoticePayload(facts.courseCode(), facts.courseTitle(),
-                facts.localDate().toString(), facts.localStartTime().toString(), facts.zoneId(),
-                facts.roomCode(), announced.reason(), announced.instructorMessage()));
+        return json.writeValueAsString(new NoticePayload(announced.sessionId().toString(),
+                announced.revision(), facts.courseCode(), facts.courseTitle(),
+                facts.localDate().toString(), facts.localStartTime().toString(),
+                facts.localEndTime().toString(), facts.zoneId(), facts.roomCode(),
+                announced.reason(), announced.instructorMessage()));
     }
 }

@@ -136,6 +136,26 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aCancelledClassCarriesACalendarFileThatNamesTheSession() throws Exception {
+        UUID session = announceAndDispatch();
+
+        MimeMessage[] arrived = MAIL.getReceivedMessages();
+        Map<String, String> parts = new LinkedHashMap<>();
+        collectLeaves(arrived[0], parts);
+        String calendar = parts.entrySet().stream()
+                .filter(part -> part.getKey().startsWith("text/calendar"))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no calendar part in " + parts.keySet()));
+
+        assertThat(calendar)
+                .contains("UID:" + session + "@example.edu")
+                .contains("METHOD:CANCEL")
+                .contains("STATUS:CANCELLED")
+                .contains("TZID:Europe/Sofia");
+    }
+
+    @Test
     void theMessageCarriesATextPartAndAnHtmlPart() throws Exception {
         announceAndDispatch();
 
@@ -178,15 +198,18 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
             }
             return;
         }
-        found.put(part.getContentType(), content.toString());
+        found.put(part.getContentType(), content instanceof java.io.InputStream stream
+                ? new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                : content.toString());
     }
 
-    private void announceAndDispatch() {
+    private UUID announceAndDispatch() {
         UUID session = aSessionWith(1);
         announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION, session, instructor,
                 "Illness", "Sorry about this", false, false));
         testClock.advance(PAST_THE_GRACE);
         outbox.dispatchWhatIsDue();
+        return session;
     }
 
     private static Set<String> recipientsOf(MimeMessage[] messages) throws Exception {

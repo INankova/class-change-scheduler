@@ -7,7 +7,7 @@ import java.util.UUID;
 public record ChangeAnnounced(UUID announcementId, UUID sessionId, String type, String reason,
                               String instructorMessage, UUID actorInstructorId,
                               UUID coverInstructorId, List<UUID> studentIds, ChangeFacts facts,
-                              Instant undoDeadline) {
+                              Instant undoDeadline, int revision) {
 
     public ChangeAnnounced {
         studentIds = List.copyOf(studentIds);
