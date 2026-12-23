@@ -108,7 +108,8 @@ public class AnnouncementService {
                 announcement.getType().name(), announcement.getReason(),
                 announcement.getInstructorMessage(), announcement.getActorInstructorId(),
                 announcement.getCoverInstructorId(),
-                audience.students().stream().map(AffectedStudent::studentId).toList(), facts);
+                audience.students().stream().map(AffectedStudent::studentId).toList(), facts,
+                announcement.getUndoDeadline());
     }
 
     private static void requireItsOwnPayload(AnnounceChange change) {

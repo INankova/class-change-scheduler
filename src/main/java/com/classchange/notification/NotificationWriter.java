@@ -49,7 +49,8 @@ class NotificationWriter {
 
         for (Notification notice : notices.saveAllAndFlush(written)) {
             deliveries.save(NotificationDelivery.inAppAlreadyThere(notice.getId(), now));
-            deliveries.save(NotificationDelivery.emailWaiting(notice.getId()));
+            deliveries.save(NotificationDelivery.emailWaiting(notice.getId(),
+                    announced.undoDeadline()));
         }
         deliveries.flush();
     }

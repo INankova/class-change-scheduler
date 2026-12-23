@@ -62,6 +62,7 @@ classchange:
     urgency-threshold: PT24H
     quiet-hours-from: "22:00"
     quiet-hours-to: "07:00"
+    dispatch-interval: 60s
     reminder-min-interval: PT12H
   rooms:
     unknown-route-minutes: 20

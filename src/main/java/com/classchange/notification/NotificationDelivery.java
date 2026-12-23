@@ -50,22 +50,35 @@ public class NotificationDelivery {
     }
 
     private NotificationDelivery(UUID notificationId, DeliveryChannel channel, DeliveryStatus status,
-                                 int attempts, Instant lastAttemptAt) {
+                                 int attempts, Instant lastAttemptAt, Instant nextAttemptAt) {
         this.notificationId = notificationId;
         this.channel = channel;
         this.status = status;
         this.attempts = attempts;
         this.lastAttemptAt = lastAttemptAt;
+        this.nextAttemptAt = nextAttemptAt;
     }
 
     static NotificationDelivery inAppAlreadyThere(UUID notificationId, Instant at) {
         return new NotificationDelivery(notificationId, DeliveryChannel.IN_APP, DeliveryStatus.SENT,
-                1, at);
+                1, at, null);
     }
 
-    static NotificationDelivery emailWaiting(UUID notificationId) {
+    static NotificationDelivery emailWaiting(UUID notificationId, Instant dueAt) {
         return new NotificationDelivery(notificationId, DeliveryChannel.EMAIL,
-                DeliveryStatus.PENDING, 0, null);
+                DeliveryStatus.PENDING, 0, null, dueAt);
+    }
+
+    void sent(Instant at) {
+        status = DeliveryStatus.SENT;
+        attempts = attempts + 1;
+        lastAttemptAt = at;
+        nextAttemptAt = null;
+    }
+
+    void attemptFailed(Instant at) {
+        attempts = attempts + 1;
+        lastAttemptAt = at;
     }
 
     void suppress() {

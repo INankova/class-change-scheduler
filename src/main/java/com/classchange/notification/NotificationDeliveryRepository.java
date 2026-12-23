@@ -1,5 +1,6 @@
 package com.classchange.notification;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -12,4 +13,7 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
 
     List<NotificationDelivery> findByNotificationIdInAndChannelAndStatus(
             Collection<UUID> notificationIds, DeliveryChannel channel, DeliveryStatus status);
+
+    List<NotificationDelivery> findByChannelAndStatusAndNextAttemptAtLessThanEqual(
+            DeliveryChannel channel, DeliveryStatus status, Instant due);
 }
