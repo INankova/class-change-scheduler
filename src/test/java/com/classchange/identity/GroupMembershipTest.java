@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 @Transactional
 class GroupMembershipTest extends AbstractIntegrationTest {
@@ -39,7 +40,7 @@ class GroupMembershipTest extends AbstractIntegrationTest {
         StudentGroup cs2a = groups.save(new StudentGroup("CS-2A", UUID.randomUUID(), 30));
         memberships.save(new GroupMembership(ada, cs2a, ENROLLED, WITHDRAWN));
 
-        assertThat(students.findMembersOfGroupsOn(List.of(cs2a.getId()), AFTER_WITHDRAWAL)).isEmpty();
+        assertThat(memberships.findMembersOfGroupsOn(List.of(cs2a.getId()), AFTER_WITHDRAWAL)).isEmpty();
     }
 
     @Test
@@ -48,13 +49,13 @@ class GroupMembershipTest extends AbstractIntegrationTest {
         StudentGroup cs2a = groups.save(new StudentGroup("CS-2A", UUID.randomUUID(), 30));
         memberships.save(new GroupMembership(ada, cs2a, ENROLLED, WITHDRAWN));
 
-        assertThat(students.findMembersOfGroupsOn(List.of(cs2a.getId()), WITHDRAWN))
-                .extracting(Student::getEmail)
+        assertThat(memberships.findMembersOfGroupsOn(List.of(cs2a.getId()), WITHDRAWN))
+                .extracting(GroupMember::email)
                 .containsExactly("ada.boundary@example.edu");
     }
 
     @Test
-    void studentInTwoAffectedGroupsIsReturnedOnce() {
+    void aStudentInTwoGroupsIsReportedOncePerGroup() {
         Student grace = students.save(new Student("grace@example.edu"));
         UUID term = UUID.randomUUID();
         StudentGroup cs2a = groups.save(new StudentGroup("CS-2A", term, 30));
@@ -62,9 +63,9 @@ class GroupMembershipTest extends AbstractIntegrationTest {
         memberships.save(new GroupMembership(grace, cs2a, ENROLLED, null));
         memberships.save(new GroupMembership(grace, cs2b, ENROLLED, null));
 
-        assertThat(students.findMembersOfGroupsOn(List.of(cs2a.getId(), cs2b.getId()), AFTER_WITHDRAWAL))
-                .extracting(Student::getEmail)
-                .containsExactly("grace@example.edu");
+        assertThat(memberships.findMembersOfGroupsOn(List.of(cs2a.getId(), cs2b.getId()), AFTER_WITHDRAWAL))
+                .extracting(GroupMember::groupCode, GroupMember::email)
+                .containsExactly(tuple("CS-2A", "grace@example.edu"), tuple("CS-2B", "grace@example.edu"));
     }
 
     @Test
@@ -73,8 +74,8 @@ class GroupMembershipTest extends AbstractIntegrationTest {
         StudentGroup cs2a = groups.save(new StudentGroup("CS-2A", UUID.randomUUID(), 30));
         memberships.save(new GroupMembership(linus, cs2a, ENROLLED, null));
 
-        assertThat(students.findMembersOfGroupsOn(List.of(cs2a.getId()), LocalDate.of(2027, 6, 1)))
-                .extracting(Student::getEmail)
+        assertThat(memberships.findMembersOfGroupsOn(List.of(cs2a.getId()), LocalDate.of(2027, 6, 1)))
+                .extracting(GroupMember::email)
                 .containsExactly("linus@example.edu");
     }
 
