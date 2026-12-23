@@ -48,7 +48,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Import(EmailOutboxTest.RecordingTransport.class)
 class EmailOutboxTest extends AbstractIntegrationTest {
@@ -215,13 +214,6 @@ class EmailOutboxTest extends AbstractIntegrationTest {
                 """, Integer.class)).isEqualTo(3);
         assertThat(notices.count()).isEqualTo(3);
         assertThat(sentEmails()).isEqualTo(3);
-    }
-
-    @Test
-    void theShippedSenderRefusesRatherThanPretending() {
-        assertThatThrownBy(() -> new UnconfiguredEmailSender().send(UUID.randomUUID()))
-                .isInstanceOf(MailTransportNotConfiguredException.class)
-                .hasMessageContaining("no mail transport is configured");
     }
 
     private int pendingEmails() {

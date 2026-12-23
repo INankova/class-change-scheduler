@@ -9,6 +9,9 @@ spring:
     virtual:
       enabled: true
 
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:25}
   jpa:
     open-in-view: false
     hibernate:
@@ -63,6 +66,7 @@ classchange:
     quiet-hours-from: "22:00"
     quiet-hours-to: "07:00"
     dispatch-interval: 60s
+    from: ${MAIL_FROM:no-reply@example.edu}
     reminder-min-interval: PT12H
   rooms:
     unknown-route-minutes: 20
