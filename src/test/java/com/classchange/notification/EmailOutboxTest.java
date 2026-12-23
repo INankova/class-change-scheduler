@@ -56,6 +56,7 @@ class EmailOutboxTest extends AbstractIntegrationTest {
     private static final LocalDate TERM_START = LocalDate.of(2026, 2, 16);
     private static final Instant WELL_AHEAD = Instant.parse("2026-04-14T07:00:00Z");
     private static final Duration PAST_THE_GRACE = Duration.ofSeconds(11);
+    private static final Duration PAST_THE_WINDOW = Duration.ofMinutes(6);
 
     @TestConfiguration(proxyBeanMethods = false)
     static class RecordingTransport {
@@ -135,7 +136,7 @@ class EmailOutboxTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void nothingIsDueWhileTheInstructorCanStillTakeItBack() {
+    void theGraceIsNoLongerWhatHoldsTheEmailBackTheCoalescingWindowIs() {
         announce();
 
         assertThat(outbox.dueNow()).isEmpty();
@@ -147,13 +148,17 @@ class EmailOutboxTest extends AbstractIntegrationTest {
 
         testClock.advance(PAST_THE_GRACE);
 
+        assertThat(outbox.dueNow()).isEmpty();
+
+        testClock.advance(PAST_THE_WINDOW);
+
         assertThat(outbox.dueNow()).hasSize(3);
     }
 
     @Test
-    void onceTheGraceHasPassedEveryWaitingEmailGoesOutExactlyOnce() {
+    void onceTheWindowHasClosedEveryWaitingEmailGoesOutExactlyOnce() {
         announce();
-        testClock.advance(PAST_THE_GRACE);
+        testClock.advance(PAST_THE_WINDOW);
 
         assertThat(outbox.dueNow()).hasSize(3);
         outbox.dispatchWhatIsDue();
@@ -169,7 +174,7 @@ class EmailOutboxTest extends AbstractIntegrationTest {
     @Test
     void aTransportThatFailsKeepsTheEmailWaitingAndRecordsTheAttempt() {
         announce();
-        testClock.advance(PAST_THE_GRACE);
+        testClock.advance(PAST_THE_WINDOW);
         RecordingTransport.refuse = true;
 
         outbox.dispatchWhatIsDue();
@@ -194,7 +199,7 @@ class EmailOutboxTest extends AbstractIntegrationTest {
                 WHERE channel = 'EMAIL' AND notification_id = ?
                 """, spared);
 
-        testClock.advance(PAST_THE_GRACE);
+        testClock.advance(PAST_THE_WINDOW);
         outbox.dispatchWhatIsDue();
 
         assertThat(RecordingTransport.sent).hasSize(2).doesNotContain(spared);
@@ -204,7 +209,7 @@ class EmailOutboxTest extends AbstractIntegrationTest {
     @Test
     void dispatchLeavesTheInAppRecordAlone() {
         announce();
-        testClock.advance(PAST_THE_GRACE);
+        testClock.advance(PAST_THE_WINDOW);
 
         outbox.dispatchWhatIsDue();
 

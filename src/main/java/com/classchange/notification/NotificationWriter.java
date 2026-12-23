@@ -2,6 +2,7 @@ package com.classchange.notification;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,13 +23,15 @@ class NotificationWriter {
     private final NotificationRepository notices;
     private final NotificationDeliveryRepository deliveries;
     private final ObjectMapper json;
+    private final DispatchWindow window;
     private final Clock clock;
 
     NotificationWriter(NotificationRepository notices, NotificationDeliveryRepository deliveries,
-                       ObjectMapper json, Clock clock) {
+                       ObjectMapper json, DispatchWindow window, Clock clock) {
         this.notices = notices;
         this.deliveries = deliveries;
         this.json = json;
+        this.window = window;
         this.clock = clock;
     }
 
@@ -51,7 +54,8 @@ class NotificationWriter {
         for (Notification notice : notices.saveAllAndFlush(written)) {
             deliveries.save(NotificationDelivery.inAppAlreadyThere(notice.getId(), now));
             deliveries.save(NotificationDelivery.emailWaiting(notice.getId(),
-                    announced.undoDeadline()));
+                    window.firstAttempt(now, announced.undoDeadline(), soonest(announced),
+                            ZoneId.of(announced.facts().zoneId()))));
         }
         deliveries.flush();
     }
@@ -78,6 +82,12 @@ class NotificationWriter {
             instructors.add(announced.coverInstructorId());
         }
         return instructors;
+    }
+
+    private static Instant soonest(ChangeAnnounced announced) {
+        Instant original = announced.facts().startsAt();
+        MovedTo moved = announced.movedTo();
+        return moved == null || original.isBefore(moved.startsAt()) ? original : moved.startsAt();
     }
 
     private NewTime moved(ChangeAnnounced announced) {

@@ -62,6 +62,7 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
     private static final LocalDate TERM_START = LocalDate.of(2026, 2, 16);
     private static final Instant WELL_AHEAD = Instant.parse("2026-04-14T07:00:00Z");
     private static final Duration PAST_THE_GRACE = Duration.ofSeconds(11);
+    private static final Duration PAST_THE_WINDOW = Duration.ofMinutes(6);
 
     @RegisterExtension
     static final GreenMailExtension MAIL = new GreenMailExtension(ServerSetupTest.SMTP);
@@ -142,7 +143,7 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
                 .toInstant();
         announcements.announce(new AnnounceChange(ChangeType.RESCHEDULE, session, instructor,
                 "Room flooded", null, false, false, null, newStart, null, null));
-        testClock.advance(PAST_THE_GRACE);
+        testClock.advance(PAST_THE_WINDOW);
         outbox.dispatchWhatIsDue();
 
         MimeMessage[] arrived = MAIL.getReceivedMessages();
@@ -171,7 +172,7 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
                 .toInstant();
         announcements.announce(new AnnounceChange(ChangeType.RESCHEDULE, session, instructor,
                 "Room flooded", null, false, false, null, newStart, elsewhere, null));
-        testClock.advance(PAST_THE_GRACE);
+        testClock.advance(PAST_THE_WINDOW);
         outbox.dispatchWhatIsDue();
 
         Map<String, String> parts = new LinkedHashMap<>();
@@ -185,6 +186,37 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
                 .orElseThrow(() -> new AssertionError("no calendar part in " + parts.keySet())))
                 .contains("LOCATION:A-110")
                 .doesNotContain("N-101");
+    }
+
+    @Test
+    void aClassAboutToHappenIsNotHeldForTheWindowNorForTheNight() throws Exception {
+        UUID session = aSessionWith(1);
+        testClock.moveTo(WELL_AHEAD.minus(Duration.ofHours(6)));
+        announcements.announce(new AnnounceChange(ChangeType.CANCELLATION, session, instructor,
+                "Illness", null, false, true, null, null, null, null));
+
+        testClock.advance(PAST_THE_GRACE);
+        outbox.dispatchWhatIsDue();
+
+        assertThat(MAIL.getReceivedMessages()).hasSize(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification_delivery
+                WHERE channel = 'EMAIL' AND status = 'SENT'
+                """, Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void aClassPulledForwardIntoTomorrowIsUrgentEvenThoughItsOldSlotIsNot() throws Exception {
+        UUID session = aSessionWith(1);
+        testClock.moveTo(Instant.parse("2026-04-12T12:00:00Z"));
+        announcements.announce(new AnnounceChange(ChangeType.RESCHEDULE, session, instructor,
+                "Room flooded", null, false, true, null,
+                Instant.parse("2026-04-13T06:00:00Z"), null, null));
+
+        testClock.advance(PAST_THE_GRACE);
+        outbox.dispatchWhatIsDue();
+
+        assertThat(MAIL.getReceivedMessages()).hasSize(2);
     }
 
     @Test
@@ -231,7 +263,7 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
         UUID session = aSessionWith(1);
         announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION, session, instructor,
                 "Illness", "Sorry about this", false, false));
-        testClock.advance(PAST_THE_GRACE);
+        testClock.advance(PAST_THE_WINDOW);
         MAIL.stop();
 
         outbox.dispatchWhatIsDue();
@@ -259,7 +291,7 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
         UUID session = aSessionWith(1);
         announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION, session, instructor,
                 "Illness", "Sorry about this", false, false));
-        testClock.advance(PAST_THE_GRACE);
+        testClock.advance(PAST_THE_WINDOW);
         outbox.dispatchWhatIsDue();
         return session;
     }
