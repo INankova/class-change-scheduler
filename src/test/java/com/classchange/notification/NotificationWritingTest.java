@@ -37,7 +37,7 @@ import com.classchange.scheduling.SessionStatus;
 import com.classchange.scheduling.Term;
 import com.classchange.scheduling.TermRepository;
 import com.classchange.support.AbstractIntegrationTest;
-import com.classchange.support.FixedClockConfig;
+import com.classchange.support.TestClockConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -143,7 +143,7 @@ class NotificationWritingTest extends AbstractIntegrationTest {
                 .isEqualTo(instructor);
         assertThat(written).allSatisfy(n -> {
             assertThat(n.getKind()).isEqualTo(NotificationKind.CANCELLATION);
-            assertThat(n.getCreatedAt()).isEqualTo(FixedClockConfig.FIXED_NOW);
+            assertThat(n.getCreatedAt()).isEqualTo(TestClockConfig.START);
             assertThat(n.getReadAt()).isNull();
         });
     }

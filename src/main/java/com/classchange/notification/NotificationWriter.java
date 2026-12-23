@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import com.classchange.announcement.events.ChangeAnnounced;
 import com.classchange.announcement.events.ChangeFacts;
+import com.classchange.announcement.events.ChangeWithdrawn;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
@@ -51,6 +52,21 @@ class NotificationWriter {
             deliveries.save(NotificationDelivery.emailWaiting(notice.getId()));
         }
         deliveries.flush();
+    }
+
+    @EventListener
+    void on(ChangeWithdrawn withdrawn) {
+        Instant now = clock.instant();
+        List<Notification> taken =
+                notices.findByAnnouncementIdOrderByCreatedAt(withdrawn.announcementId());
+        taken.forEach(notice -> notice.withdrawAt(now));
+        notices.saveAllAndFlush(taken);
+
+        List<NotificationDelivery> waiting = deliveries.findByNotificationIdInAndChannelAndStatus(
+                taken.stream().map(Notification::getId).toList(), DeliveryChannel.EMAIL,
+                DeliveryStatus.PENDING);
+        waiting.forEach(NotificationDelivery::suppress);
+        deliveries.saveAllAndFlush(waiting);
     }
 
     private static Set<UUID> receiptsFor(ChangeAnnounced announced) {

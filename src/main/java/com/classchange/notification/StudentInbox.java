@@ -25,14 +25,15 @@ public class StudentInbox {
     @Transactional(readOnly = true)
     public Page<InboxItem> of(UUID studentId, boolean unreadOnly, Pageable page) {
         Page<Notification> found = unreadOnly
-                ? notices.findByRecipientStudentIdAndReadAtIsNullOrderByCreatedAtDesc(studentId, page)
-                : notices.findByRecipientStudentIdOrderByCreatedAtDesc(studentId, page);
+                ? notices.findByRecipientStudentIdAndReadAtIsNullAndWithdrawnAtIsNullOrderByCreatedAtDesc(
+                        studentId, page)
+                : notices.findByRecipientStudentIdAndWithdrawnAtIsNullOrderByCreatedAtDesc(studentId, page);
         return found.map(this::describe);
     }
 
     @Transactional(readOnly = true)
     public long unreadCount(UUID studentId) {
-        return notices.countByRecipientStudentIdAndReadAtIsNull(studentId);
+        return notices.countByRecipientStudentIdAndReadAtIsNullAndWithdrawnAtIsNull(studentId);
     }
 
     @Transactional
@@ -50,7 +51,7 @@ public class StudentInbox {
     }
 
     private Notification mine(UUID studentId, UUID notificationId) {
-        return notices.findByIdAndRecipientStudentId(notificationId, studentId)
+        return notices.findByIdAndRecipientStudentIdAndWithdrawnAtIsNull(notificationId, studentId)
                 .orElseThrow(() -> new UnknownNotificationException(notificationId));
     }
 

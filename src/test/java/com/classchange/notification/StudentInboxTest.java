@@ -37,7 +37,7 @@ import com.classchange.scheduling.SessionStatus;
 import com.classchange.scheduling.Term;
 import com.classchange.scheduling.TermRepository;
 import com.classchange.support.AbstractIntegrationTest;
-import com.classchange.support.FixedClockConfig;
+import com.classchange.support.TestClockConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -131,7 +131,7 @@ class StudentInboxTest extends AbstractIntegrationTest {
         UUID notice = inbox.of(student, false, PageRequest.of(0, 20)).getContent().getFirst().id();
 
         InboxItem first = inbox.open(student, notice);
-        assertThat(first.readAt()).isEqualTo(FixedClockConfig.FIXED_NOW);
+        assertThat(first.readAt()).isEqualTo(TestClockConfig.START);
 
         InboxItem again = inbox.open(student, notice);
         assertThat(again.readAt()).isEqualTo(first.readAt());
@@ -145,7 +145,7 @@ class StudentInboxTest extends AbstractIntegrationTest {
 
         InboxItem acknowledged = inbox.acknowledge(student, notice);
 
-        assertThat(acknowledged.acknowledgedAt()).isEqualTo(FixedClockConfig.FIXED_NOW);
+        assertThat(acknowledged.acknowledgedAt()).isEqualTo(TestClockConfig.START);
         assertThat(acknowledged.readAt()).isNull();
     }
 

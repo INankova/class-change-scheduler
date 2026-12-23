@@ -149,6 +149,50 @@ class AnnouncementEndpointTest extends AbstractIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void takingAnAnnouncementBackInsideTheGraceWindowAnswersNoContent() throws Exception {
+        String created = mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cancellationOf(aSessionWith(2))))
+                .andReturn().getResponse().getContentAsString();
+        UUID announcement = UUID.fromString(created.split("\"id\":\"")[1].split("\"")[0]);
+
+        mvc.perform(post("/api/announcements/" + announcement + "/withdraw")
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/announcements/" + announcement + "/withdraw")
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void takingItBackTooLateAnswersConflictAndSaysWhatToDoInstead() throws Exception {
+        String created = mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cancellationOf(aSessionWith(2))))
+                .andReturn().getResponse().getContentAsString();
+        UUID announcement = UUID.fromString(created.split("\"id\":\"")[1].split("\"")[0]);
+
+        testClock.advance(Duration.ofSeconds(11));
+
+        mvc.perform(post("/api/announcements/" + announcement + "/withdraw")
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(
+                        org.hamcrest.Matchers.containsString("announce a correction instead")));
+    }
+
+    private static String cancellationOf(UUID sessionId) {
+        return """
+                { "type": "CANCELLATION", "sessionId": "%s", "reason": "Illness",
+                  "message": "Sorry about this", "requestMakeup": false,
+                  "overrideShortNotice": false }
+                """.formatted(sessionId);
+    }
+
     private UUID aSessionWith(int studentCount) {
         UUID termId = terms.saveAndFlush(new Term("Spring 2026", SOFIA, TERM_START,
                 LocalDate.of(2026, 6, 5))).getId();

@@ -1,5 +1,7 @@
 package com.classchange.support;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -9,8 +11,16 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest
-@Import({ AbstractIntegrationTest.Containers.class, FixedClockConfig.class })
+@Import({ AbstractIntegrationTest.Containers.class, TestClockConfig.class })
 public abstract class AbstractIntegrationTest {
+
+    @Autowired
+    protected MovableClock testClock;
+
+    @BeforeEach
+    void everyTestStartsAtTheSameMoment() {
+        testClock.moveTo(TestClockConfig.START);
+    }
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Containers {

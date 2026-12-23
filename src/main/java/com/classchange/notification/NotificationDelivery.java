@@ -68,6 +68,11 @@ public class NotificationDelivery {
                 DeliveryStatus.PENDING, 0, null);
     }
 
+    void suppress() {
+        status = DeliveryStatus.SUPPRESSED;
+        nextAttemptAt = null;
+    }
+
     public UUID getId() {
         return id;
     }

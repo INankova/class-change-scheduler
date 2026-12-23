@@ -12,12 +12,14 @@ interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
     List<Notification> findByAnnouncementIdOrderByCreatedAt(UUID announcementId);
 
-    Page<Notification> findByRecipientStudentIdOrderByCreatedAtDesc(UUID studentId, Pageable page);
-
-    Page<Notification> findByRecipientStudentIdAndReadAtIsNullOrderByCreatedAtDesc(
+    Page<Notification> findByRecipientStudentIdAndWithdrawnAtIsNullOrderByCreatedAtDesc(
             UUID studentId, Pageable page);
 
-    Optional<Notification> findByIdAndRecipientStudentId(UUID notificationId, UUID studentId);
+    Page<Notification> findByRecipientStudentIdAndReadAtIsNullAndWithdrawnAtIsNullOrderByCreatedAtDesc(
+            UUID studentId, Pageable page);
 
-    long countByRecipientStudentIdAndReadAtIsNull(UUID studentId);
+    Optional<Notification> findByIdAndRecipientStudentIdAndWithdrawnAtIsNull(UUID notificationId,
+                                                                             UUID studentId);
+
+    long countByRecipientStudentIdAndReadAtIsNullAndWithdrawnAtIsNull(UUID studentId);
 }

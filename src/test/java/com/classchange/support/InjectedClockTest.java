@@ -1,6 +1,7 @@
 package com.classchange.support;
 
 import java.time.Clock;
+import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,8 +14,15 @@ class InjectedClockTest extends AbstractIntegrationTest {
     private Clock clock;
 
     @Test
-    void integrationTestsSeeAFixedNow() {
-        assertThat(clock.instant()).isEqualTo(FixedClockConfig.FIXED_NOW);
+    void integrationTestsStartAtAKnownNow() {
+        assertThat(clock.instant()).isEqualTo(TestClockConfig.START);
         assertThat(clock.instant()).isEqualTo(clock.instant());
+    }
+
+    @Test
+    void movingTheTestClockIsVisibleToEveryInjectedClock() {
+        testClock.advance(Duration.ofMinutes(5));
+
+        assertThat(clock.instant()).isEqualTo(TestClockConfig.START.plusSeconds(300));
     }
 }

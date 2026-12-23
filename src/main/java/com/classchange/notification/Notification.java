@@ -45,6 +45,9 @@ public class Notification {
     @Column(name = "acknowledged_at")
     private Instant acknowledgedAt;
 
+    @Column(name = "withdrawn_at")
+    private Instant withdrawnAt;
+
     protected Notification() {
     }
 
@@ -100,6 +103,12 @@ public class Notification {
         return readAt;
     }
 
+    void withdrawAt(Instant at) {
+        if (withdrawnAt == null) {
+            withdrawnAt = at;
+        }
+    }
+
     void markReadAt(Instant at) {
         if (readAt == null) {
             readAt = at;
@@ -114,5 +123,9 @@ public class Notification {
 
     public Instant getAcknowledgedAt() {
         return acknowledgedAt;
+    }
+
+    public Instant getWithdrawnAt() {
+        return withdrawnAt;
     }
 }

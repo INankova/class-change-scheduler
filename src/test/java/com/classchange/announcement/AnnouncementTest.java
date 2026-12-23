@@ -32,7 +32,7 @@ import com.classchange.scheduling.Term;
 import com.classchange.scheduling.TermRepository;
 import com.classchange.scheduling.UnknownSessionException;
 import com.classchange.support.AbstractIntegrationTest;
-import com.classchange.support.FixedClockConfig;
+import com.classchange.support.TestClockConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -110,7 +110,7 @@ class AnnouncementTest extends AbstractIntegrationTest {
         ChangeAnnouncement announcement = announcements.announce(cancellation(session, false, false));
 
         assertThat(announcement.getAffectedStudentCount()).isEqualTo(2);
-        assertThat(announcement.getCreatedAt()).isEqualTo(FixedClockConfig.FIXED_NOW);
+        assertThat(announcement.getCreatedAt()).isEqualTo(TestClockConfig.START);
         assertThat(stored.findBySessionIdOrderByCreatedAt(session)).hasSize(1);
     }
 
@@ -207,7 +207,7 @@ class AnnouncementTest extends AbstractIntegrationTest {
         ChangeAnnouncement announcement = announcements.announce(cancellation(session, true, true));
 
         assertThat(announcement.getStatus()).isEqualTo(AnnouncementStatus.NOTIFIED);
-        assertThat(announcement.getNotifiedAt()).isEqualTo(FixedClockConfig.FIXED_NOW);
+        assertThat(announcement.getNotifiedAt()).isEqualTo(TestClockConfig.START);
     }
 
     @Test
@@ -217,9 +217,9 @@ class AnnouncementTest extends AbstractIntegrationTest {
         ChangeAnnouncement announcement = announcements.announce(cancellation(session, false, false));
 
         assertThat(announcement.getStatus()).isEqualTo(AnnouncementStatus.NOTIFIED);
-        assertThat(announcement.getNotifiedAt()).isEqualTo(FixedClockConfig.FIXED_NOW);
+        assertThat(announcement.getNotifiedAt()).isEqualTo(TestClockConfig.START);
         assertThat(announcement.getUndoDeadline())
-                .isEqualTo(FixedClockConfig.FIXED_NOW.plusSeconds(10));
+                .isEqualTo(TestClockConfig.START.plusSeconds(10));
     }
 
     @Test

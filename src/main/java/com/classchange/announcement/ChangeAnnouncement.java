@@ -98,6 +98,10 @@ public class ChangeAnnouncement {
         this.undoDeadline = undoUntil;
     }
 
+    void withdrawn() {
+        status = AnnouncementStatus.WITHDRAWN;
+    }
+
     public UUID getId() {
         return id;
     }

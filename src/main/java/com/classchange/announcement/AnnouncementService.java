@@ -4,15 +4,17 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
+import java.util.UUID;
 
 import com.classchange.announcement.events.ChangeAnnounced;
 import com.classchange.announcement.events.ChangeFacts;
+import com.classchange.announcement.events.ChangeWithdrawn;
 import com.classchange.scheduling.AffectedAudience;
 import com.classchange.scheduling.AffectedStudent;
-import com.classchange.scheduling.ScheduledHour;
 import com.classchange.scheduling.AffectedStudentsService;
 import com.classchange.scheduling.ClassSession;
 import com.classchange.scheduling.ClassSessionRepository;
+import com.classchange.scheduling.ScheduledHour;
 import com.classchange.scheduling.SessionStatus;
 import com.classchange.scheduling.UnknownSessionException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -79,6 +81,22 @@ public class AnnouncementService {
             events.publishEvent(describe(saved, audience));
         }
         return saved;
+    }
+
+    @Transactional
+    public void withdraw(UUID announcementId, UUID instructorId) {
+        ChangeAnnouncement announcement = announcements
+                .findByIdAndActorInstructorId(announcementId, instructorId)
+                .orElseThrow(() -> new UnknownAnnouncementException(announcementId));
+        if (announcement.getStatus() != AnnouncementStatus.NOTIFIED) {
+            throw new NothingToWithdrawException(announcementId, announcement.getStatus());
+        }
+        if (clock.instant().isAfter(announcement.getUndoDeadline())) {
+            throw new WithdrawalTooLateException(announcementId);
+        }
+        announcement.withdrawn();
+        announcements.saveAndFlush(announcement);
+        events.publishEvent(new ChangeWithdrawn(announcementId, instructorId));
     }
 
     private ChangeAnnounced describe(ChangeAnnouncement announcement, AffectedAudience audience) {
