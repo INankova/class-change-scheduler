@@ -100,6 +100,18 @@ public class Notification {
         return readAt;
     }
 
+    void markReadAt(Instant at) {
+        if (readAt == null) {
+            readAt = at;
+        }
+    }
+
+    void acknowledgeAt(Instant at) {
+        if (acknowledgedAt == null) {
+            acknowledgedAt = at;
+        }
+    }
+
     public Instant getAcknowledgedAt() {
         return acknowledgedAt;
     }
