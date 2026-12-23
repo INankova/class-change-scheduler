@@ -11,6 +11,9 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
 
     List<ClassSession> findBySeriesIdOrderByStartsAt(UUID seriesId);
 
+    boolean existsByOriginSessionIdAndStatusIn(UUID originSessionId,
+                                              java.util.Collection<SessionStatus> statuses);
+
     @Query("""
             SELECT new com.classchange.scheduling.ScheduledHour(
                 s.id, c.code, c.title, s.startsAt, s.endsAt, s.localDate, s.localStartTime,

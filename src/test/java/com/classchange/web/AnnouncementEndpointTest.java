@@ -1,0 +1,173 @@
+package com.classchange.web;
+
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.UUID;
+
+import com.classchange.identity.GroupMembership;
+import com.classchange.identity.GroupMembershipRepository;
+import com.classchange.identity.Student;
+import com.classchange.identity.StudentGroup;
+import com.classchange.identity.StudentGroupRepository;
+import com.classchange.identity.StudentRepository;
+import com.classchange.scheduling.Building;
+import com.classchange.scheduling.BuildingRepository;
+import com.classchange.scheduling.ClassSeries;
+import com.classchange.scheduling.ClassSeriesRepository;
+import com.classchange.scheduling.ClassSession;
+import com.classchange.scheduling.ClassSessionRepository;
+import com.classchange.scheduling.Course;
+import com.classchange.scheduling.CourseRepository;
+import com.classchange.scheduling.Room;
+import com.classchange.scheduling.RoomRepository;
+import com.classchange.scheduling.SessionStatus;
+import com.classchange.scheduling.Term;
+import com.classchange.scheduling.TermRepository;
+import com.classchange.support.AbstractIntegrationTest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class AnnouncementEndpointTest extends AbstractIntegrationTest {
+
+    private static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
+    private static final LocalDate TERM_START = LocalDate.of(2026, 2, 16);
+    private static final Instant WELL_AHEAD = Instant.parse("2026-04-14T07:00:00Z");
+    private static final UUID INSTRUCTOR = UUID.randomUUID();
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private TermRepository terms;
+
+    @Autowired
+    private CourseRepository courses;
+
+    @Autowired
+    private ClassSeriesRepository allSeries;
+
+    @Autowired
+    private ClassSessionRepository sessions;
+
+    @Autowired
+    private RoomRepository rooms;
+
+    @Autowired
+    private BuildingRepository buildings;
+
+    @Autowired
+    private StudentRepository students;
+
+    @Autowired
+    private StudentGroupRepository groups;
+
+    @Autowired
+    private GroupMembershipRepository memberships;
+
+    @BeforeEach
+    @AfterEach
+    void emptyTheSchema() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        jdbc.execute("""
+                TRUNCATE change_announcement, class_session, class_series_group,
+                         class_series_feature, class_series, course, room_booking, room_feature,
+                         room, building_travel, building, academic_calendar, term,
+                         group_membership, student, student_group, instructor
+                RESTART IDENTITY CASCADE
+                """);
+    }
+
+    @Test
+    void announcingACancellationReportsWhoItReaches() throws Exception {
+        UUID session = aSessionWith(3);
+
+        mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"CANCELLATION","sessionId":"%s","reason":"Illness",
+                                 "message":"Sorry about this","requestMakeup":false,
+                                 "overrideShortNotice":false}
+                                """.formatted(session)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.type").value("CANCELLATION"))
+                .andExpect(jsonPath("$.status").value("NOTIFIED"))
+                .andExpect(jsonPath("$.affectedStudentCount").value(3))
+                .andExpect(jsonPath("$.notifiedAt").value("2026-03-02T09:00:00Z"))
+                .andExpect(jsonPath("$.undoDeadline").value("2026-03-02T09:00:10Z"));
+    }
+
+    @Test
+    void aClassThatReachesNobodyAnswersConflictAndSaysWhatToDo() throws Exception {
+        UUID session = aSessionWith(0);
+
+        mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"CANCELLATION","sessionId":"%s","reason":"Illness",
+                                 "requestMakeup":false,"overrideShortNotice":false}
+                                """.formatted(session)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(
+                        org.hamcrest.Matchers.containsString("contact your administrator")));
+    }
+
+    @Test
+    void anUnknownSessionAnswersNotFound() throws Exception {
+        mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"CANCELLATION","sessionId":"%s","reason":"Illness",
+                                 "requestMakeup":false,"overrideShortNotice":false}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isNotFound());
+    }
+
+    private UUID aSessionWith(int studentCount) {
+        UUID termId = terms.saveAndFlush(new Term("Spring 2026", SOFIA, TERM_START,
+                LocalDate.of(2026, 6, 5))).getId();
+        StudentGroup group = groups.saveAndFlush(new StudentGroup("CS-2A", termId, 30));
+        for (int n = 1; n <= studentCount; n++) {
+            Student student = students.saveAndFlush(new Student("s" + n + "@example.edu"));
+            memberships.saveAndFlush(new GroupMembership(student, group, TERM_START, null));
+        }
+        memberships.flush();
+
+        UUID buildingId = buildings.saveAndFlush(new Building("NORTH")).getId();
+        UUID roomId = rooms.saveAndFlush(new Room("N-101", buildingId, 40, Set.of())).getId();
+        UUID courseId = courses.saveAndFlush(new Course("DB101", "Databases")).getId();
+        UUID seriesId = allSeries.saveAndFlush(new ClassSeries(courseId, INSTRUCTOR, termId,
+                DayOfWeek.TUESDAY, LocalTime.of(10, 0), Duration.ofMinutes(90), roomId,
+                new LinkedHashSet<>(Set.of(group.getId())), Set.of())).getId();
+
+        ZonedDateTime start = WELL_AHEAD.atZone(SOFIA);
+        return sessions.saveAndFlush(new ClassSession(seriesId, INSTRUCTOR, start,
+                start.plusMinutes(90), null, SessionStatus.SCHEDULED)).getId();
+    }
+}
