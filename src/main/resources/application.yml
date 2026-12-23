@@ -63,3 +63,5 @@ classchange:
     quiet-hours-from: "22:00"
     quiet-hours-to: "07:00"
     reminder-min-interval: PT12H
+  rooms:
+    unknown-route-minutes: 20
