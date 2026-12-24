@@ -23,12 +23,12 @@ public record Ranking(List<Suggestion> shown, List<Suggestion> all) {
         all = List.copyOf(all);
     }
 
-    public static Ranking of(AvailabilitySnapshot snapshot, List<Candidate> candidates,
+    public static Ranking of(AvailabilitySnapshot snapshot, List<Sitting> sittings,
                              SuggestionPolicy policy, Set<Relaxation> relaxations) {
         List<Suggestion> all = new ArrayList<>();
-        for (Candidate candidate : candidates) {
-            ScoreBreakdown score = ScoreBreakdown.of(snapshot, candidate, policy);
-            all.add(new Suggestion(candidate, score, tierOf(score, policy), relaxations));
+        for (Sitting sitting : sittings) {
+            ScoreBreakdown score = ScoreBreakdown.of(snapshot, sitting, policy);
+            all.add(new Suggestion(sitting, score, tierOf(score, policy), relaxations));
         }
         all.sort(bestFirst(snapshot));
         return new Ranking(whatToShow(all), all);
@@ -43,10 +43,10 @@ public record Ranking(List<Suggestion> shown, List<Suggestion> all) {
         return Comparator.comparingInt((Suggestion offer) -> offer.tier().ordinal())
                 .thenComparing(Comparator.comparingDouble(
                         (Suggestion offer) -> offer.score().total()).reversed())
-                .thenComparing(offer -> offer.candidate().date())
-                .thenComparingInt(offer -> offer.candidate().startSlot())
-                .thenComparingInt(offer -> capacityOf(snapshot, offer.candidate().roomId()))
-                .thenComparing(offer -> offer.candidate().roomId());
+                .thenComparing(offer -> leading(offer).date())
+                .thenComparingInt(offer -> leading(offer).startSlot())
+                .thenComparingInt(offer -> capacityOf(snapshot, leading(offer).roomId()))
+                .thenComparing(offer -> leading(offer).roomId());
     }
 
     private static List<Suggestion> whatToShow(List<Suggestion> all) {
@@ -90,8 +90,15 @@ public record Ranking(List<Suggestion> shown, List<Suggestion> all) {
     }
 
     private static String halfDayOf(Suggestion offer) {
-        return offer.candidate().date()
-                + (offer.candidate().startSlot() < MIDDAY ? " morning" : " afternoon");
+        return leading(offer).date()
+                + (leading(offer).startSlot() < MIDDAY ? " morning" : " afternoon");
+    }
+
+    private static Candidate leading(Suggestion offer) {
+        return switch (offer.sitting()) {
+            case Sitting.Once(Candidate only) -> only;
+            case Sitting.Twice(Candidate first, _) -> first;
+        };
     }
 
     private static int capacityOf(AvailabilitySnapshot snapshot, UUID roomId) {

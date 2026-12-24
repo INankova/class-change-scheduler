@@ -25,6 +25,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class RankingTest {
 
+    private static Candidate leading(Suggestion offer) {
+        return switch (offer.sitting()) {
+            case Sitting.Once(Candidate only) -> only;
+            case Sitting.Twice(Candidate first, _) -> first;
+        };
+    }
+
     private static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
     private static final LocalDate MONDAY = LocalDate.of(2026, 4, 13);
     private static final int DAYS = 5;
@@ -37,7 +44,7 @@ class RankingTest {
         List<Candidate> candidates = List.of(
                 on(0, THE_CLASH), on(1, LocalTime.of(18, 30)), on(2, LocalTime.of(19, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, ignoringAttendance(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), ignoringAttendance(), Set.of());
 
         assertThat(tiersOf(ranking.all()))
                 .containsExactly(Tier.RECOMMENDED, Tier.RECOMMENDED, Tier.COMPROMISE);
@@ -49,9 +56,9 @@ class RankingTest {
     void aSlotExactlyAtTheFloorIsStillRecommendedAndOneStudentMoreIsNot() {
         List<Candidate> justAtIt = List.of(on(0, THE_CLASH));
 
-        assertThat(tiersOf(Ranking.of(aCohort(20, 3), justAtIt, balanced(), Set.of()).all()))
+        assertThat(tiersOf(Ranking.of(aCohort(20, 3), Sitting.each(justAtIt), balanced(), Set.of()).all()))
                 .containsExactly(Tier.RECOMMENDED);
-        assertThat(tiersOf(Ranking.of(aCohort(20, 4), justAtIt, balanced(), Set.of()).all()))
+        assertThat(tiersOf(Ranking.of(aCohort(20, 4), Sitting.each(justAtIt), balanced(), Set.of()).all()))
                 .containsExactly(Tier.COMPROMISE);
     }
 
@@ -60,7 +67,7 @@ class RankingTest {
         List<Candidate> candidates = List.of(on(0, THE_CLASH), on(1, LocalTime.of(10, 0)),
                 on(2, LocalTime.of(10, 0)), on(3, LocalTime.of(10, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         assertThat(tiersOf(ranking.shown())).containsOnly(Tier.RECOMMENDED).hasSize(3);
         assertThat(tiersOf(ranking.all())).contains(Tier.COMPROMISE);
@@ -71,7 +78,7 @@ class RankingTest {
         List<Candidate> candidates = List.of(on(0, THE_CLASH), on(1, LocalTime.of(10, 0)),
                 on(2, LocalTime.of(10, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         assertThat(tiersOf(ranking.shown()))
                 .containsExactly(Tier.RECOMMENDED, Tier.RECOMMENDED, Tier.COMPROMISE);
@@ -85,7 +92,7 @@ class RankingTest {
             candidates.add(on(day, LocalTime.of(14, 0)));
         }
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         assertThat(ranking.shown()).hasSize(5);
         assertThat(ranking.all()).hasSize(8);
@@ -102,7 +109,7 @@ class RankingTest {
         candidates.add(on(2, LocalTime.of(9, 0)));
         candidates.add(on(3, LocalTime.of(9, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         assertThat(ranking.shown()).hasSize(5);
         assertThat(datesOf(ranking.shown().subList(0, 3))).doesNotHaveDuplicates();
@@ -120,7 +127,7 @@ class RankingTest {
         candidates.add(on(2, LocalTime.of(19, 0)));
         candidates.add(on(3, LocalTime.of(19, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         assertThat(new LinkedHashSet<>(datesOf(ranking.shown())))
                 .hasSizeGreaterThanOrEqualTo(3);
@@ -134,7 +141,7 @@ class RankingTest {
                     SlotGrid.slotOf(LocalTime.of(9, 0)) + quarter, BIG_ROOM));
         }
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         assertThat(ranking.shown()).hasSize(5);
         assertThat(datesOf(ranking.shown())).containsOnly(MONDAY.plusDays(1));
@@ -148,8 +155,8 @@ class RankingTest {
             candidates.add(on(day, LocalTime.of(14, 0)));
         }
 
-        Ranking once = Ranking.of(aCohort(), candidates, balanced(), Set.of());
-        Ranking twice = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking once = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
+        Ranking twice = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         assertThat(labelsOf(once.all())).isEqualTo(labelsOf(twice.all()));
         assertThat(labelsOf(once.shown())).isEqualTo(labelsOf(twice.shown()));
@@ -167,7 +174,7 @@ class RankingTest {
             }
         }
 
-        Ranking ranking = Ranking.of(plainDays(), candidates, onlyTheHourOfTheDay(), Set.of());
+        Ranking ranking = Ranking.of(plainDays(), Sitting.each(candidates), onlyTheHourOfTheDay(), Set.of());
 
         assertThat(ranking.all()).extracting(Suggestion::score)
                 .extracting(ScoreBreakdown::total).containsOnly(1.0);
@@ -190,7 +197,8 @@ class RankingTest {
 
     @Test
     void whatTheRankingHandsOutCannotBeChanged() {
-        Ranking ranking = Ranking.of(aCohort(), List.of(on(1, LocalTime.of(9, 0))), balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(List.of(on(1, LocalTime.of(9, 0)))),
+                balanced(), Set.of());
 
         assertThat(ranking.shown()).isUnmodifiable();
         assertThat(ranking.all()).isUnmodifiable();
@@ -201,7 +209,7 @@ class RankingTest {
         List<Candidate> candidates = List.of(on(1, LocalTime.of(19, 0)),
                 on(2, LocalTime.of(10, 0)), on(3, LocalTime.of(16, 30)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         List<Double> totals = ranking.all().stream()
                 .map(offer -> offer.score().total()).toList();
@@ -223,15 +231,15 @@ class RankingTest {
             }
         }
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking ranking = Ranking.of(aCohort(), Sitting.each(candidates), balanced(), Set.of());
 
         assertThat(halfDaysIn(ranking.shown())).hasSize(4);
     }
 
     private static Set<String> halfDaysIn(List<Suggestion> suggestions) {
         Set<String> halves = new LinkedHashSet<>();
-        suggestions.forEach(offer -> halves.add(offer.candidate().date()
-                + (offer.candidate().startSlot() < SlotGrid.slotOf(LocalTime.of(12, 0))
+        suggestions.forEach(offer -> halves.add(leading(offer).date()
+                + (leading(offer).startSlot() < SlotGrid.slotOf(LocalTime.of(12, 0))
                         ? " morning" : " afternoon")));
         return halves;
     }
@@ -245,13 +253,13 @@ class RankingTest {
     }
 
     private static List<LocalDate> datesOf(List<Suggestion> suggestions) {
-        return suggestions.stream().map(suggestion -> suggestion.candidate().date()).toList();
+        return suggestions.stream().map(suggestion -> leading(suggestion).date()).toList();
     }
 
     private static List<String> labelsOf(List<Suggestion> suggestions) {
-        return suggestions.stream().map(suggestion -> suggestion.candidate().date()
-                + " " + suggestion.candidate().startSlot()
-                + " " + suggestion.candidate().roomId()).toList();
+        return suggestions.stream().map(suggestion -> leading(suggestion).date()
+                + " " + leading(suggestion).startSlot()
+                + " " + leading(suggestion).roomId()).toList();
     }
 
     private static String label(int day, LocalTime start, UUID room) {

@@ -46,7 +46,7 @@ class LadderTest {
     @Test
     void theLadderStopsOnTheFirstRungThatBearsFruit() {
         Asked asked = new Asked(loosened -> loosened.contains(Relaxation.LATER_TEACHING_HOURS)
-                ? attemptOn(aRoomThatIsFree()) : attemptOn(aRoomWithNoFreeSlotAtAll()));
+                ? attemptOn(aRoomThatIsFree()) : halvingWhenAsked(aRoomWithNoFreeSlotAtAll(), loosened));
 
         Climb climb = Ladder.climb(asked, LONG_AGO);
 
@@ -57,7 +57,7 @@ class LadderTest {
 
     @Test
     void theRungsAreClimbedInTheOrderTheDesignFixesAndEachKeepsTheOnesBefore() {
-        Asked asked = new Asked(loosened -> attemptOn(aRoomWithNoFreeSlotAtAll()));
+        Asked asked = new Asked(loosened -> halvingWhenAsked(aRoomWithNoFreeSlotAtAll(), loosened));
 
         Ladder.climb(asked, LONG_AGO);
 
@@ -70,12 +70,16 @@ class LadderTest {
                 Set.of(Relaxation.LONGER_WINDOW, Relaxation.LATER_TEACHING_HOURS,
                         Relaxation.LOWER_ATTENDANCE_FLOOR,
                         Relaxation.CAPACITY_FOR_THOSE_WHO_CAN_COME),
+                Set.of(Relaxation.LONGER_WINDOW, Relaxation.LATER_TEACHING_HOURS,
+                        Relaxation.LOWER_ATTENDANCE_FLOOR,
+                        Relaxation.CAPACITY_FOR_THOSE_WHO_CAN_COME,
+                        Relaxation.ONLY_REQUIRED_FEATURES),
                 Set.of(Relaxation.values()));
     }
 
     @Test
     void generationIsRunAfreshForEveryRungRatherThanOnce() {
-        Asked asked = new Asked(loosened -> attemptOn(aRoomWithNoFreeSlotAtAll()));
+        Asked asked = new Asked(loosened -> halvingWhenAsked(aRoomWithNoFreeSlotAtAll(), loosened));
 
         Ladder.climb(asked, LONG_AGO);
 
@@ -85,7 +89,7 @@ class LadderTest {
     @Test
     void everyLooseningThatWasAppliedIsWrittenOnEveryCandidate() {
         Asked asked = new Asked(loosened -> loosened.size() < 3
-                ? attemptOn(aRoomWithNoFreeSlotAtAll()) : attemptOn(aRoomThatIsFree()));
+                ? halvingWhenAsked(aRoomWithNoFreeSlotAtAll(), loosened) : attemptOn(aRoomThatIsFree()));
 
         Climb climb = Ladder.climb(asked, LONG_AGO);
 
@@ -96,7 +100,7 @@ class LadderTest {
 
     @Test
     void anExhaustedLadderComesBackEmptyRatherThanPretending() {
-        Asked asked = new Asked(loosened -> attemptOn(aRoomWithNoFreeSlotAtAll()));
+        Asked asked = new Asked(loosened -> halvingWhenAsked(aRoomWithNoFreeSlotAtAll(), loosened));
 
         Climb climb = Ladder.climb(asked, LONG_AGO);
 
@@ -189,10 +193,20 @@ class LadderTest {
         return attemptOn(rooms, Set.of());
     }
 
+    private static Attempt halvingWhenAsked(List<RoomSlots> rooms, Set<Relaxation> loosened) {
+        return attemptOn(rooms, Set.of(), loosened.contains(Relaxation.TWO_HALF_SESSIONS)
+                ? Duration.ofMinutes(45) : Duration.ofMinutes(90));
+    }
+
     private static Attempt attemptOn(List<RoomSlots> rooms, Set<Feature> required) {
+        return attemptOn(rooms, required, Duration.ofMinutes(90));
+    }
+
+    private static Attempt attemptOn(List<RoomSlots> rooms, Set<Feature> required,
+                                     Duration duration) {
         long open = SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(20, 0));
         return new Attempt(new AvailabilitySnapshot(SOFIA, List.of(MONDAY),
-                Duration.ofMinutes(90), 30, required, THE_ROOM, MONDAY.minusDays(7),
+                duration, 30, required, THE_ROOM, MONDAY.minusDays(7),
                 LocalTime.of(10, 0), new long[] { open }, new long[] { open },
                 new long[] { SlotGrid.everyHalfHour() }, Map.of(), Map.of(), noStudentClashes(),
                 Map.of(), Map.of(), TravelTimes.assuming(20), List.of(), rooms), balanced());
