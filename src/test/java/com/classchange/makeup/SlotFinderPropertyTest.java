@@ -318,7 +318,8 @@ class SlotFinderPropertyTest {
         return new AvailabilitySnapshot(from.campusZone(), days, from.sessionDuration(),
                 from.distinctHeadcount(), from.requiredFeatures(), from.originalRoomId(),
                 from.originalDate(), from.originalStartTime(), instructorFree, calendarOpen,
-                periodStarts, groupFree, sizes, rooms);
+                periodStarts, groupFree, sizes, from.studentMemberships(), from.otherGroupBusy(),
+                rooms);
     }
 
     private static long[] without(long[] masks, int dropped) {
@@ -408,7 +409,7 @@ class SlotFinderPropertyTest {
 
         return new AvailabilitySnapshot(SOFIA, days, Duration.ofMinutes(15L * slots), 1, Set.of(),
                 new UUID(seed, 300L), MONDAY.minusDays(7), SlotGrid.timeOf(0), instructorFree,
-                open, boundaries, groupFree, sizes, rooms);
+                open, boundaries, groupFree, sizes, Map.of(), Map.of(), rooms);
     }
 
     private static long openness(Random dice) {

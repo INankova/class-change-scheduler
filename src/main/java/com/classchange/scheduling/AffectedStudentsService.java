@@ -1,7 +1,10 @@
 package com.classchange.scheduling;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -10,6 +13,7 @@ import java.util.stream.Collectors;
 
 import com.classchange.identity.GroupMember;
 import com.classchange.identity.GroupMembershipRepository;
+import com.classchange.identity.SecondaryMembership;
 import com.classchange.identity.StudentGroupRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,5 +62,21 @@ public class AffectedStudentsService {
                 .toList();
 
         return new AffectedAudience(sessionId, on, affectedGroups, recipients);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, Set<UUID>> secondaryGroupsOf(Collection<UUID> studentIds,
+                                                  Collection<UUID> exceptGroups,
+                                                  LocalDate from, LocalDate to) {
+        if (studentIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Set<UUID>> elsewhere = new LinkedHashMap<>();
+        for (SecondaryMembership membership
+                : memberships.findOtherGroupsOf(studentIds, exceptGroups, from, to)) {
+            elsewhere.computeIfAbsent(membership.studentId(), student -> new LinkedHashSet<>())
+                    .add(membership.groupId());
+        }
+        return elsewhere;
     }
 }
