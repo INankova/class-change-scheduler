@@ -1,0 +1,127 @@
+package com.classchange.availability;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.classchange.scheduling.AffectedAudience;
+import com.classchange.scheduling.AffectedGroup;
+import com.classchange.scheduling.AffectedStudentsService;
+import com.classchange.scheduling.ClassSeries;
+import com.classchange.scheduling.ClassSeriesRepository;
+import com.classchange.scheduling.ClassSession;
+import com.classchange.scheduling.ClassSessionRepository;
+import com.classchange.scheduling.Room;
+import com.classchange.scheduling.RoomBooking;
+import com.classchange.scheduling.RoomBookingRepository;
+import com.classchange.scheduling.RoomFeature;
+import com.classchange.scheduling.RoomRepository;
+import com.classchange.scheduling.Term;
+import com.classchange.scheduling.TermRepository;
+import com.classchange.scheduling.UnknownSessionException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class Snapshots {
+
+    private final ClassSessionRepository sessions;
+    private final ClassSeriesRepository allSeries;
+    private final TermRepository terms;
+    private final RoomRepository rooms;
+    private final RoomBookingRepository bookings;
+    private final AffectedStudentsService affected;
+    private final TeachingHours hours;
+    private final Occupancy occupancy;
+
+    Snapshots(ClassSessionRepository sessions, ClassSeriesRepository allSeries,
+              TermRepository terms, RoomRepository rooms, RoomBookingRepository bookings,
+              AffectedStudentsService affected, TeachingHours hours, Occupancy occupancy) {
+        this.sessions = sessions;
+        this.allSeries = allSeries;
+        this.terms = terms;
+        this.rooms = rooms;
+        this.bookings = bookings;
+        this.affected = affected;
+        this.hours = hours;
+        this.occupancy = occupancy;
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilitySnapshot forSession(UUID sessionId, LocalDate from, LocalDate to) {
+        ClassSession session = sessions.findById(sessionId)
+                .orElseThrow(() -> new UnknownSessionException(sessionId));
+        ClassSeries series = allSeries.findById(session.getSeriesId())
+                .orElseThrow(() -> new UnknownSessionException(sessionId));
+        Term term = terms.findById(series.getTermId())
+                .orElseThrow(() -> new UnknownSessionException(sessionId));
+        ZoneId zone = term.getCampusZone();
+
+        AffectedAudience audience = affected.forSession(sessionId);
+        OpenDays open = hours.inWindow(series.getTermId(), from, to);
+        List<LocalDate> days = open.days();
+
+        Set<UUID> groupIds = new LinkedHashSet<>();
+        Map<UUID, Integer> groupSizes = new LinkedHashMap<>();
+        for (AffectedGroup affectedGroup : audience.groups()) {
+            groupIds.add(affectedGroup.groupId());
+            groupSizes.put(affectedGroup.groupId(), affectedGroup.memberCount());
+        }
+
+        Set<Feature> required = featuresOf(series.getRequiredFeatures());
+        List<Room> eligible = rooms.findEligible(audience.distinctCount(),
+                series.getRequiredFeatures());
+
+        long[] instructorBusy = occupancy
+                .instructorsBusy(Set.of(session.getInstructorId()), days, zone)
+                .get(session.getInstructorId());
+        Map<UUID, long[]> groupBusy = occupancy.groupsBusy(groupIds, days, zone);
+        Map<UUID, long[]> roomBusy = occupancy.roomsBusy(
+                eligible.stream().map(Room::getId).toList(), days, zone);
+
+        Map<UUID, long[]> groupFree = new LinkedHashMap<>();
+        groupBusy.forEach((id, busy) -> groupFree.put(id, freeWithin(open.calendarOpen(), busy)));
+
+        List<RoomSlots> eligibleRooms = new ArrayList<>();
+        for (Room candidate : eligible) {
+            eligibleRooms.add(new RoomSlots(candidate.getId(), candidate.getBuildingId(),
+                    candidate.getCapacity(), featuresOf(candidate.getFeatures()),
+                    freeWithin(open.calendarOpen(), roomBusy.get(candidate.getId()))));
+        }
+
+        return new AvailabilitySnapshot(zone, days, series.getDuration(),
+                audience.distinctCount(), required, roomOf(session), session.getLocalDate(),
+                session.getLocalStartTime(), freeWithin(open.calendarOpen(), instructorBusy),
+                open.calendarOpen(), open.periodStarts(), groupFree, groupSizes, eligibleRooms);
+    }
+
+    private UUID roomOf(ClassSession session) {
+        return session.getRoomBookingId() == null
+                ? null
+                : bookings.findById(session.getRoomBookingId())
+                        .map(RoomBooking::getRoomId)
+                        .orElse(null);
+    }
+
+    private static long[] freeWithin(long[] calendarOpen, long[] busy) {
+        long[] free = new long[calendarOpen.length];
+        for (int day = 0; day < free.length; day++) {
+            free[day] = calendarOpen[day] & ~busy[day];
+        }
+        return free;
+    }
+
+    private static Set<Feature> featuresOf(Set<RoomFeature> scheduled) {
+        Set<Feature> translated = new LinkedHashSet<>();
+        for (RoomFeature feature : scheduled) {
+            translated.add(Feature.valueOf(feature.name()));
+        }
+        return translated;
+    }
+}
