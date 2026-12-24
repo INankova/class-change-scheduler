@@ -18,6 +18,8 @@ public record AvailabilitySnapshot(ZoneId campusZone, List<LocalDate> days,
                                    Map<UUID, long[]> groupFree, Map<UUID, Integer> groupSizes,
                                    Map<UUID, Set<UUID>> studentMemberships,
                                    Map<UUID, long[]> otherGroupBusy,
+                                   Map<UUID, List<GroupSession>> groupSessions,
+                                   TravelTimes travelTimes,
                                    List<RoomSlots> eligibleRooms) {
 
     public AvailabilitySnapshot {
@@ -33,6 +35,9 @@ public record AvailabilitySnapshot(ZoneId campusZone, List<LocalDate> days,
                 everyoneElse.put(student, Set.copyOf(groups)));
         studentMemberships = Map.copyOf(everyoneElse);
         otherGroupBusy = Map.copyOf(otherGroupBusy);
+        Map<UUID, List<GroupSession>> held = new LinkedHashMap<>();
+        groupSessions.forEach((group, sessions) -> held.put(group, List.copyOf(sessions)));
+        groupSessions = Map.copyOf(held);
         eligibleRooms = List.copyOf(eligibleRooms);
     }
 }

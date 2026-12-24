@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import com.classchange.availability.AvailabilitySnapshot;
 import com.classchange.availability.SlotGrid;
+import com.classchange.availability.TravelTimes;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +26,7 @@ class SubScoresTest {
     private static final LocalDate THE_DAY = LocalDate.of(2026, 4, 20);
     private static final Duration NINETY_MINUTES = Duration.ofMinutes(90);
     private static final double PRECISELY = 1e-9;
+    private static final TravelTimes NO_TRAVEL = TravelTimes.assuming(20);
 
     @Test
     void theOriginalDateItselfLosesNothingToTime() {
@@ -318,7 +320,7 @@ class SubScoresTest {
                 Set.of(), UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
                 new long[] { open }, new long[] { open },
                 new long[] { SlotGrid.everyHalfHour() }, Map.of(), Map.of(),
-                memberships, otherBusy, List.of());
+                memberships, otherBusy, Map.of(), NO_TRAVEL, List.of());
     }
 
     @Test
@@ -473,7 +475,7 @@ class SubScoresTest {
                 NINETY_MINUTES, 30, Set.of(), UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
                 new long[] { open, open }, new long[] { open, open },
                 new long[] { SlotGrid.everyHalfHour(), SlotGrid.everyHalfHour() },
-                free, Map.of(group, 30), Map.of(), Map.of(), List.of());
+                free, Map.of(group, 30), Map.of(), Map.of(), Map.of(), NO_TRAVEL, List.of());
     }
 
     private static Candidate at(LocalTime start) {
@@ -507,6 +509,6 @@ class SubScoresTest {
                 UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
                 new long[] { open }, new long[] { open },
                 new long[] { SlotGrid.everyHalfHour() }, free, sizes,
-                memberships, otherBusy, List.of());
+                memberships, otherBusy, Map.of(), NO_TRAVEL, List.of());
     }
 }

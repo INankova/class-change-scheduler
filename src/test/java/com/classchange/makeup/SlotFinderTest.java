@@ -17,6 +17,7 @@ import com.classchange.availability.AvailabilitySnapshot;
 import com.classchange.availability.Feature;
 import com.classchange.availability.RoomSlots;
 import com.classchange.availability.SlotGrid;
+import com.classchange.availability.TravelTimes;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -424,7 +425,8 @@ class SlotFinderTest {
             }
             return new AvailabilitySnapshot(zone, days, NINETY_MINUTES, 20, Set.of(),
                     UUID.randomUUID(), MONDAY.minusDays(7), LocalTime.of(10, 0),
-                    instructorFree, open, boundaries, groupFree, sizes, Map.of(), Map.of(), rooms);
+                    instructorFree, open, boundaries, groupFree, sizes, Map.of(), Map.of(),
+                    Map.of(), TravelTimes.assuming(20), rooms);
         }
     }
 }
