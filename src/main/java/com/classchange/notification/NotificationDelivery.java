@@ -69,6 +69,13 @@ public class NotificationDelivery {
                 DeliveryStatus.PENDING, 0, null, dueAt);
     }
 
+    static NotificationDelivery emailNotWorthSending(UUID notificationId, String reason) {
+        NotificationDelivery dead = new NotificationDelivery(notificationId, DeliveryChannel.EMAIL,
+                DeliveryStatus.SUPPRESSED, 0, null, null);
+        dead.failureReason = reason;
+        return dead;
+    }
+
     void sent(Instant at) {
         status = DeliveryStatus.SENT;
         attempts = attempts + 1;

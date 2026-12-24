@@ -4,15 +4,21 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.classchange.announcement.events.ChangeAnnounced;
 import com.classchange.announcement.events.ChangeFacts;
 import com.classchange.announcement.events.MovedTo;
 import com.classchange.announcement.events.ChangeWithdrawn;
+import com.classchange.identity.InstructorRepository;
+import com.classchange.identity.StudentRepository;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
@@ -22,14 +28,22 @@ class NotificationWriter {
 
     private final NotificationRepository notices;
     private final NotificationDeliveryRepository deliveries;
+    private final SuppressedAddressRepository suppressed;
+    private final StudentRepository students;
+    private final InstructorRepository instructors;
     private final ObjectMapper json;
     private final DispatchWindow window;
     private final Clock clock;
 
     NotificationWriter(NotificationRepository notices, NotificationDeliveryRepository deliveries,
-                       ObjectMapper json, DispatchWindow window, Clock clock) {
+                       SuppressedAddressRepository suppressed, StudentRepository students,
+                       InstructorRepository instructors, ObjectMapper json, DispatchWindow window,
+                       Clock clock) {
         this.notices = notices;
         this.deliveries = deliveries;
+        this.suppressed = suppressed;
+        this.students = students;
+        this.instructors = instructors;
         this.json = json;
         this.window = window;
         this.clock = clock;
@@ -46,18 +60,48 @@ class NotificationWriter {
             written.add(Notification.forStudent(announced.announcementId(), studentId, kind,
                     payload, now));
         }
-        for (UUID instructorId : receiptsFor(announced)) {
+        Set<UUID> receipts = receiptsFor(announced);
+        for (UUID instructorId : receipts) {
             written.add(Notification.forInstructor(announced.announcementId(), instructorId, kind,
                     payload, now));
         }
 
+        Map<UUID, String> addresses = addressesOf(announced.studentIds(), receipts);
+        Map<String, String> dead = deadAmong(addresses.values());
+
         for (Notification notice : notices.saveAllAndFlush(written)) {
             deliveries.save(NotificationDelivery.inAppAlreadyThere(notice.getId(), now));
-            deliveries.save(NotificationDelivery.emailWaiting(notice.getId(),
-                    window.firstAttempt(now, announced.undoDeadline(), soonest(announced),
-                            ZoneId.of(announced.facts().zoneId()))));
+            deliveries.save(emailFor(notice, addresses, dead, announced, now));
         }
         deliveries.flush();
+    }
+
+    private NotificationDelivery emailFor(Notification notice, Map<UUID, String> addresses,
+                                          Map<String, String> dead, ChangeAnnounced announced,
+                                          Instant now) {
+        String address = addresses.get(notice.recipient());
+        String refusal = address == null ? null : dead.get(SuppressedAddress.asKey(address));
+        if (refusal != null) {
+            return NotificationDelivery.emailNotWorthSending(notice.getId(), refusal);
+        }
+        return NotificationDelivery.emailWaiting(notice.getId(),
+                window.firstAttempt(now, announced.undoDeadline(), soonest(announced),
+                        ZoneId.of(announced.facts().zoneId())));
+    }
+
+    private Map<UUID, String> addressesOf(List<UUID> studentIds, Set<UUID> instructorIds) {
+        Map<UUID, String> addresses = new LinkedHashMap<>();
+        students.findAllById(studentIds)
+                .forEach(student -> addresses.put(student.getId(), student.getEmail()));
+        instructors.findAllById(instructorIds)
+                .forEach(teacher -> addresses.put(teacher.getId(), teacher.getEmail()));
+        return addresses;
+    }
+
+    private Map<String, String> deadAmong(Collection<String> addresses) {
+        List<String> keys = addresses.stream().map(SuppressedAddress::asKey).toList();
+        return suppressed.findAllById(keys).stream().collect(Collectors.toMap(
+                SuppressedAddress::getAddress, SuppressedAddress::getReason));
     }
 
     @EventListener

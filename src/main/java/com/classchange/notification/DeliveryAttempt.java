@@ -17,13 +17,16 @@ public class DeliveryAttempt {
     private static final Logger log = LoggerFactory.getLogger(DeliveryAttempt.class);
 
     private final NotificationDeliveryRepository deliveries;
+    private final SuppressedAddressRepository suppressed;
     private final EmailSender sender;
     private final Backoff backoff;
     private final Clock clock;
 
-    DeliveryAttempt(NotificationDeliveryRepository deliveries, EmailSender sender, Backoff backoff,
+    DeliveryAttempt(NotificationDeliveryRepository deliveries,
+                    SuppressedAddressRepository suppressed, EmailSender sender, Backoff backoff,
                     Clock clock) {
         this.deliveries = deliveries;
+        this.suppressed = suppressed;
         this.sender = sender;
         this.backoff = backoff;
         this.clock = clock;
@@ -43,6 +46,7 @@ public class DeliveryAttempt {
             waiting.forEach(delivery -> delivery.sent(now));
         } catch (EmailRefusedForeverException e) {
             waiting.forEach(delivery -> delivery.bounced(now, e.getMessage()));
+            rememberTheDeadAddress(e, now);
             log.error("{} will not take email, so {} notice(s) stop here: {}", e.getAddress(),
                     waiting.size(), e.getMessage());
         } catch (RuntimeException e) {
@@ -51,6 +55,13 @@ public class DeliveryAttempt {
                     e.getMessage());
         }
         deliveries.saveAllAndFlush(waiting);
+    }
+
+    private void rememberTheDeadAddress(EmailRefusedForeverException refusal, Instant now) {
+        String key = SuppressedAddress.asKey(refusal.getAddress());
+        if (!suppressed.existsById(key)) {
+            suppressed.save(SuppressedAddress.refused(key, refusal.getMessage(), now));
+        }
     }
 
     private void tryAgainOrStop(NotificationDelivery delivery, Instant now, String reason) {
