@@ -2,6 +2,7 @@ package com.classchange.notification;
 
 import java.time.Duration;
 import java.time.LocalTime;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -17,5 +18,11 @@ class DispatchConfig {
             @Value("${classchange.notification.quiet-hours-from}") LocalTime quietFrom,
             @Value("${classchange.notification.quiet-hours-to}") LocalTime quietTo) {
         return new DispatchWindow(coalesce, urgency, quietFrom, quietTo);
+    }
+
+    @Bean
+    Backoff retryBackoff(
+            @Value("${classchange.notification.retry-backoff}") List<Duration> steps) {
+        return new Backoff(steps);
     }
 }

@@ -57,6 +57,9 @@ class EmailOutboxTest extends AbstractIntegrationTest {
     private static final Instant WELL_AHEAD = Instant.parse("2026-04-14T07:00:00Z");
     private static final Duration PAST_THE_GRACE = Duration.ofSeconds(11);
     private static final Duration PAST_THE_WINDOW = Duration.ofMinutes(6);
+    private static final List<Duration> SCHEDULE = List.of(Duration.ofMinutes(1),
+            Duration.ofMinutes(5), Duration.ofMinutes(25), Duration.ofHours(2),
+            Duration.ofHours(6));
 
     @TestConfiguration(proxyBeanMethods = false)
     static class RecordingTransport {
@@ -65,13 +68,18 @@ class EmailOutboxTest extends AbstractIntegrationTest {
         static final List<List<UUID>> batches = new ArrayList<>();
         static boolean refuse;
         static int refuseCall = -1;
+        static int refuseForeverCall = -1;
         static int calls;
 
         @Bean
         @Primary
         EmailSender recordingEmailSender() {
             return notificationIds -> {
-                if (refuse || calls++ == refuseCall) {
+                int call = calls++;
+                if (call == refuseForeverCall) {
+                    throw new EmailRefusedForeverException("s1@example.edu", "550 no such user");
+                }
+                if (refuse || call == refuseCall) {
                     throw new IllegalStateException("the transport is down");
                 }
                 batches.add(List.copyOf(notificationIds));
@@ -131,6 +139,7 @@ class EmailOutboxTest extends AbstractIntegrationTest {
         RecordingTransport.sent.clear();
         RecordingTransport.batches.clear();
         RecordingTransport.refuseCall = -1;
+        RecordingTransport.refuseForeverCall = -1;
         RecordingTransport.calls = 0;
         RecordingTransport.refuse = false;
         jdbc.execute("""
@@ -230,7 +239,78 @@ class EmailOutboxTest extends AbstractIntegrationTest {
                 SELECT count(*) FROM notification_delivery
                 WHERE channel = 'EMAIL' AND attempts = 1 AND last_attempt_at IS NOT NULL
                 """, Integer.class)).isEqualTo(3);
+    }
+
+    @Test
+    void aRefusedEmailComesBackForAnotherAttemptButNotAtOnce() {
+        announce();
+        testClock.advance(PAST_THE_WINDOW);
+        RecordingTransport.refuse = true;
+        outbox.dispatchWhatIsDue();
+
+        assertThat(outbox.dueNow()).isEmpty();
+
+        testClock.advance(Duration.ofSeconds(59));
+
+        assertThat(outbox.dueNow()).isEmpty();
+
+        testClock.advance(Duration.ofSeconds(1));
+
         assertThat(outbox.dueNow()).hasSize(3);
+    }
+
+    @Test
+    void anEmailThatKeepsBeingRefusedIsGivenUpOnInTheEndRatherThanForever() {
+        announce();
+        testClock.advance(PAST_THE_WINDOW);
+        RecordingTransport.refuse = true;
+
+        for (Duration wait : SCHEDULE) {
+            outbox.dispatchWhatIsDue();
+
+            assertThat(pendingEmails()).isEqualTo(3);
+            testClock.advance(wait);
+        }
+        outbox.dispatchWhatIsDue();
+
+        assertThat(countOf("status = 'FAILED' AND attempts = 6")).isEqualTo(3);
+        assertThat(pendingEmails()).isZero();
+        assertThat(outbox.dueNow()).isEmpty();
+    }
+
+    @Test
+    void anAddressThatWillNeverWorkIsNotTriedAgainWhileOneThatMightIs() {
+        announce();
+        testClock.advance(PAST_THE_WINDOW);
+        RecordingTransport.refuseForeverCall = 0;
+        RecordingTransport.refuseCall = 1;
+
+        outbox.dispatchWhatIsDue();
+
+        assertThat(countOf("status = 'BOUNCED' AND attempts = 1 AND next_attempt_at IS NULL"))
+                .isEqualTo(1);
+        assertThat(countOf("status = 'PENDING' AND attempts = 1 AND next_attempt_at IS NOT NULL"))
+                .isEqualTo(1);
+        assertThat(sentEmails()).isEqualTo(1);
+
+        testClock.advance(Duration.ofMinutes(1));
+
+        assertThat(outbox.dueNow()).hasSize(1);
+    }
+
+    @Test
+    void aFailureSaysWhyAndNotMerelyThatItFailed() {
+        announce();
+        testClock.advance(PAST_THE_WINDOW);
+        RecordingTransport.refuse = true;
+
+        outbox.dispatchWhatIsDue();
+
+        assertThat(jdbc.queryForList("""
+                SELECT failure_reason FROM notification_delivery WHERE channel = 'EMAIL'
+                """, String.class))
+                .hasSize(3)
+                .allSatisfy(reason -> assertThat(reason).contains("the transport is down"));
     }
 
     @Test
@@ -271,6 +351,12 @@ class EmailOutboxTest extends AbstractIntegrationTest {
         return notices.findAllById(notificationIds).stream()
                 .map(Notification::recipient)
                 .collect(java.util.stream.Collectors.toSet());
+    }
+
+    private int countOf(String where) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM notification_delivery WHERE channel = 'EMAIL' AND " + where,
+                Integer.class);
     }
 
     private int pendingEmails() {

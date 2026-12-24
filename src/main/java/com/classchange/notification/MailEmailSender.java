@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.classchange.identity.InstructorRepository;
@@ -12,6 +13,7 @@ import com.classchange.identity.StudentRepository;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -68,7 +70,15 @@ class MailEmailSender implements EmailSender {
         } catch (jakarta.mail.MessagingException e) {
             throw new IllegalStateException("the notice could not be turned into an email", e);
         }
-        mail.send(message);
+        try {
+            mail.send(message);
+        } catch (MailException e) {
+            Optional<String> rejected = SmtpRefusal.permanentlyRejected(e);
+            if (rejected.isPresent()) {
+                throw new EmailRefusedForeverException(rejected.get(), e.getMessage());
+            }
+            throw e;
+        }
     }
 
     private static String nameFor(Noticed item) {

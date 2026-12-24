@@ -66,6 +66,7 @@ classchange:
     quiet-hours-from: "22:00"
     quiet-hours-to: "07:00"
     dispatch-interval: 60s
+    retry-backoff: PT1M,PT5M,PT25M,PT2H,PT6H
     from: ${MAIL_FROM:no-reply@example.edu}
     reminder-min-interval: PT12H
   rooms:

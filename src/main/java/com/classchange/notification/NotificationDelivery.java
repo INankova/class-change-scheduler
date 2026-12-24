@@ -76,9 +76,27 @@ public class NotificationDelivery {
         nextAttemptAt = null;
     }
 
-    void attemptFailed(Instant at) {
+    void failedButWillBeTriedAgain(Instant at, Instant retryAt, String reason) {
         attempts = attempts + 1;
         lastAttemptAt = at;
+        nextAttemptAt = retryAt;
+        failureReason = reason;
+    }
+
+    void givenUpOn(Instant at, String reason) {
+        status = DeliveryStatus.FAILED;
+        attempts = attempts + 1;
+        lastAttemptAt = at;
+        nextAttemptAt = null;
+        failureReason = reason;
+    }
+
+    void bounced(Instant at, String reason) {
+        status = DeliveryStatus.BOUNCED;
+        attempts = attempts + 1;
+        lastAttemptAt = at;
+        nextAttemptAt = null;
+        failureReason = reason;
     }
 
     void suppress() {
@@ -104,5 +122,17 @@ public class NotificationDelivery {
 
     public int getAttempts() {
         return attempts;
+    }
+
+    public Instant getLastAttemptAt() {
+        return lastAttemptAt;
+    }
+
+    public Instant getNextAttemptAt() {
+        return nextAttemptAt;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
     }
 }
