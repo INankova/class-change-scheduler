@@ -321,6 +321,161 @@ class SubScoresTest {
                 memberships, otherBusy, List.of());
     }
 
+    @Test
+    void theMiddleOfTheTeachingDayLosesNothingToTheClock() {
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(9, 0))))
+                .isCloseTo(1.0, within(PRECISELY));
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(15, 45))))
+                .isCloseTo(1.0, within(PRECISELY));
+    }
+
+    @Test
+    void theShouldersOfTheDayAreWorthEightTenths() {
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(8, 0))))
+                .isCloseTo(0.8, within(PRECISELY));
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(16, 0))))
+                .isCloseTo(0.8, within(PRECISELY));
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(17, 45))))
+                .isCloseTo(0.8, within(PRECISELY));
+    }
+
+    @Test
+    void theEveningIsWorthFourTenths() {
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(18, 0))))
+                .isCloseTo(0.4, within(PRECISELY));
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(19, 45))))
+                .isCloseTo(0.4, within(PRECISELY));
+    }
+
+    @Test
+    void whatFallsOutsideTheTeachingDayAltogetherIsWorthATenth() {
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(7, 0))))
+                .isCloseTo(0.1, within(PRECISELY));
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(20, 0))))
+                .isCloseTo(0.1, within(PRECISELY));
+    }
+
+    @Test
+    void aStartOutsideTheHoursTheGroupsActuallyAttendIsDockedAFifth() {
+        AvailabilitySnapshot snapshot = withBand(LocalTime.of(9, 0), LocalTime.of(12, 0));
+
+        assertThat(SubScores.timeOfDay(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(1.0, within(PRECISELY));
+        assertThat(SubScores.timeOfDay(snapshot, at(LocalTime.of(14, 0))))
+                .isCloseTo(0.8, within(PRECISELY));
+    }
+
+    @Test
+    void theDockingAppliesOnTopOfTheHourAndOnlyWhereThereIsABand() {
+        assertThat(SubScores.timeOfDay(withBand(LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                at(LocalTime.of(19, 0)))).isCloseTo(0.4 * 0.8, within(PRECISELY));
+        assertThat(SubScores.timeOfDay(noTimetable(), at(LocalTime.of(19, 0))))
+                .isCloseTo(0.4, within(PRECISELY));
+    }
+
+    @Test
+    void theBandIsTheWholeTimetableAndNotOneDayOfIt() {
+        UUID group = UUID.randomUUID();
+        AvailabilitySnapshot snapshot = overTwoDays(group,
+                busy(LocalTime.of(9, 0), LocalTime.of(10, 0)),
+                busy(LocalTime.of(14, 0), LocalTime.of(15, 0)));
+
+        assertThat(SubScores.timeOfDay(snapshot, at(LocalTime.of(12, 0))))
+                .isCloseTo(1.0, within(PRECISELY));
+        assertThat(SubScores.timeOfDay(snapshot, at(LocalTime.of(8, 0))))
+                .isCloseTo(0.8 * 0.8, within(PRECISELY));
+    }
+
+    @Test
+    void timeOfDayNeverLeavesTheUnitRangeAndTellsTheHoursApart() {
+        AvailabilitySnapshot snapshot = withBand(LocalTime.of(8, 0), LocalTime.of(20, 0));
+        Set<Double> seen = new LinkedHashSet<>();
+        for (int slot = 0; slot + 6 <= SlotGrid.SLOTS_PER_DAY; slot++) {
+            double score = SubScores.timeOfDay(snapshot,
+                    new Candidate(THE_DAY, slot, UUID.randomUUID()));
+            assertThat(score).as("slot %d", slot).isBetween(0.0, 1.0);
+            seen.add(score);
+        }
+
+        assertThat(seen).contains(1.0, 0.8, 0.4).hasSizeGreaterThan(3);
+    }
+
+    @Test
+    void aDayWithNothingOnItLeavesTheMostRoomForOneMore() {
+        assertThat(SubScores.loadBalance(noTimetable(), at(LocalTime.of(10, 0))))
+                .isCloseTo(1.0 - 1.5 / 6.0, within(PRECISELY));
+    }
+
+    @Test
+    void aDayAlreadyAtItsLimitLeavesNoneAtAll() {
+        AvailabilitySnapshot full = oneDay(busy(LocalTime.of(8, 0), LocalTime.of(12, 30)), 30);
+
+        assertThat(SubScores.loadBalance(full, at(LocalTime.of(14, 0))))
+                .isCloseTo(0.0, within(PRECISELY));
+        assertThat(SubScores.loadBalance(noTimetable(), at(LocalTime.of(14, 0))))
+                .isGreaterThan(0.5);
+    }
+
+    @Test
+    void aDayBeyondComfortIsHeldAtNothingRatherThanGoingNegative() {
+        AvailabilitySnapshot overloaded = oneDay(busy(LocalTime.of(8, 0), LocalTime.of(18, 0)), 30);
+
+        assertThat(SubScores.loadBalance(overloaded, at(LocalTime.of(18, 30))))
+                .isCloseTo(0.0, within(PRECISELY));
+        assertThat(SubScores.loadBalance(oneDay(busy(LocalTime.of(8, 0), LocalTime.of(9, 0)), 30),
+                at(LocalTime.of(18, 30)))).isGreaterThan(0.5);
+    }
+
+    @Test
+    void theBiggerCohortDecidesHowLoadedTheDayIs() {
+        UUID crowd = UUID.randomUUID();
+        UUID few = UUID.randomUUID();
+        Map<UUID, Long> taken = new LinkedHashMap<>();
+        taken.put(crowd, 0L);
+        taken.put(few, busy(LocalTime.of(8, 0), LocalTime.of(12, 30)));
+        Map<UUID, Integer> sizes = new LinkedHashMap<>();
+        sizes.put(crowd, 200);
+        sizes.put(few, 20);
+
+        double weighted = SubScores.loadBalance(groups(taken, sizes), at(LocalTime.of(14, 0)));
+
+        assertThat(weighted).isCloseTo((200 * 0.75 + 20 * 0.0) / 220, within(PRECISELY));
+        assertThat(weighted).isNotCloseTo(0.75 / 2, within(0.01));
+    }
+
+    @Test
+    void loadBalanceNeverLeavesTheUnitRangeAndTellsTheDaysApart() {
+        Set<Double> seen = new LinkedHashSet<>();
+        for (int slots = 1; slots <= 41; slots += 4) {
+            AvailabilitySnapshot snapshot = oneDay(
+                    SlotGrid.run(SlotGrid.slotOf(LocalTime.of(8, 0)), slots), 30);
+            double score = SubScores.loadBalance(snapshot, at(LocalTime.of(19, 0)));
+            assertThat(score).as("%d slots taken", slots).isBetween(0.0, 1.0);
+            seen.add(score);
+        }
+
+        assertThat(seen).hasSizeGreaterThan(3).contains(0.0);
+    }
+
+    private static AvailabilitySnapshot noTimetable() {
+        return oneDay(0L, 30);
+    }
+
+    private static AvailabilitySnapshot withBand(LocalTime from, LocalTime to) {
+        return oneDay(busy(from, to), 30);
+    }
+
+    private static AvailabilitySnapshot overTwoDays(UUID group, long firstDay, long secondDay) {
+        long open = SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(20, 0));
+        Map<UUID, long[]> free = Map.of(group,
+                new long[] { open & ~firstDay, open & ~secondDay });
+        return new AvailabilitySnapshot(SOFIA, List.of(THE_DAY, THE_DAY.plusDays(1)),
+                NINETY_MINUTES, 30, Set.of(), UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
+                new long[] { open, open }, new long[] { open, open },
+                new long[] { SlotGrid.everyHalfHour(), SlotGrid.everyHalfHour() },
+                free, Map.of(group, 30), Map.of(), Map.of(), List.of());
+    }
+
     private static Candidate at(LocalTime start) {
         return new Candidate(THE_DAY, SlotGrid.slotOf(start), UUID.randomUUID());
     }
