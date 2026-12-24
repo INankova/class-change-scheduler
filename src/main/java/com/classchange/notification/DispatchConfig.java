@@ -21,6 +21,12 @@ class DispatchConfig {
     }
 
     @Bean
+    AckToken ackToken(@Value("${classchange.notification.ack-secret}") String secret,
+                      @Value("${classchange.notification.ack-link-life}") Duration life) {
+        return new AckToken(secret, life);
+    }
+
+    @Bean
     Backoff retryBackoff(
             @Value("${classchange.notification.retry-backoff}") List<Duration> steps) {
         return new Backoff(steps);

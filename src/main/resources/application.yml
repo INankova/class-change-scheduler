@@ -67,6 +67,8 @@ classchange:
     quiet-hours-to: "07:00"
     dispatch-interval: 60s
     retry-backoff: PT1M,PT5M,PT25M,PT2H,PT6H
+    ack-secret: ${ACK_SECRET}
+    ack-link-life: P30D
     from: ${MAIL_FROM:no-reply@example.edu}
     reminder-min-interval: PT12H
   rooms:

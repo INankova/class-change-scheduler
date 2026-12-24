@@ -4,6 +4,10 @@ spring:
     username: classchange
     password: classchange
 
+classchange:
+  notification:
+    ack-secret: local-development-only-not-a-real-secret
+
 logging:
   level:
     com.classchange: DEBUG

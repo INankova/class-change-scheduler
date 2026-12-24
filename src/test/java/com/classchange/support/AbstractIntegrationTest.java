@@ -10,7 +10,8 @@ import org.springframework.context.annotation.Import;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-@SpringBootTest(properties = "classchange.notification.dispatch-on-a-timer=false")
+@SpringBootTest(properties = { "classchange.notification.dispatch-on-a-timer=false",
+        "classchange.notification.ack-secret=a-test-secret-long-enough-to-mean-something" })
 @Import({ AbstractIntegrationTest.Containers.class, TestClockConfig.class })
 public abstract class AbstractIntegrationTest {
 

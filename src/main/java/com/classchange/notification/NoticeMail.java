@@ -28,7 +28,7 @@ record NoticeMail(String subject, String text, String html) {
     private static NoticeMail digest(List<Noticed> items) {
         String subject = items.size() + " changes to your classes";
         StringBuilder text = new StringBuilder(subject).append('\n').append('\n');
-        StringBuilder html = new StringBuilder("<h2>").append(escape(subject)).append("</h2>\n");
+        StringBuilder html = new StringBuilder("<h2>").append(Html.escape(subject)).append("</h2>\n");
         for (Noticed item : items) {
             NoticePayload facts = item.facts();
             NewTime moved = item.kind() == NotificationKind.RESCHEDULE ? facts.movedTo() : null;
@@ -49,20 +49,20 @@ record NoticeMail(String subject, String text, String html) {
             }
             text.append("    Reason: ").append(facts.reason()).append('\n').append('\n');
 
-            html.append("<p><strong>").append(escape(headline(item.kind()))).append(": ")
-                    .append(escape(facts.courseTitle())).append(" (")
-                    .append(escape(facts.courseCode())).append(")</strong><br>\n")
-                    .append(escape(when)).append(" (").append(escape(facts.zoneId())).append(")");
+            html.append("<p><strong>").append(Html.escape(headline(item.kind()))).append(": ")
+                    .append(Html.escape(facts.courseTitle())).append(" (")
+                    .append(Html.escape(facts.courseCode())).append(")</strong><br>\n")
+                    .append(Html.escape(when)).append(" (").append(Html.escape(facts.zoneId())).append(")");
             if (where != null) {
-                html.append(", ").append(escape(where));
+                html.append(", ").append(Html.escape(where));
             }
             html.append("<br>\n");
             if (moved != null) {
                 html.append("Was: <s>")
-                        .append(escape(moment(facts.localDate(), facts.localStartTime())))
+                        .append(Html.escape(moment(facts.localDate(), facts.localStartTime())))
                         .append("</s><br>\n");
             }
-            html.append("Reason: ").append(escape(facts.reason())).append("</p>\n");
+            html.append("Reason: ").append(Html.escape(facts.reason())).append("</p>\n");
         }
         text.append("You are receiving this because you are enrolled in these classes.\n");
         html.append("<p>You are receiving this because you are enrolled in these classes.</p>\n");
@@ -124,23 +124,23 @@ record NoticeMail(String subject, String text, String html) {
     private static String html(NotificationKind kind, NoticePayload facts, String when, String was,
                                String where) {
         StringBuilder body = new StringBuilder();
-        body.append("<h2>").append(escape(headline(kind))).append(": ")
-                .append(escape(facts.courseTitle())).append("</h2>\n")
-                .append("<p><strong>Course:</strong> ").append(escape(facts.courseTitle()))
-                .append(" (").append(escape(facts.courseCode())).append(")<br>\n")
-                .append("<strong>When:</strong> ").append(escape(when))
-                .append(" (").append(escape(facts.zoneId())).append(")<br>\n");
+        body.append("<h2>").append(Html.escape(headline(kind))).append(": ")
+                .append(Html.escape(facts.courseTitle())).append("</h2>\n")
+                .append("<p><strong>Course:</strong> ").append(Html.escape(facts.courseTitle()))
+                .append(" (").append(Html.escape(facts.courseCode())).append(")<br>\n")
+                .append("<strong>When:</strong> ").append(Html.escape(when))
+                .append(" (").append(Html.escape(facts.zoneId())).append(")<br>\n");
         if (was != null) {
-            body.append("<strong>Was:</strong> <s>").append(escape(was)).append("</s><br>\n");
+            body.append("<strong>Was:</strong> <s>").append(Html.escape(was)).append("</s><br>\n");
         }
         if (where != null) {
-            body.append("<strong>Room:</strong> ").append(escape(where)).append("<br>\n");
+            body.append("<strong>Room:</strong> ").append(Html.escape(where)).append("<br>\n");
         }
-        body.append("<strong>Reason:</strong> ").append(escape(facts.reason()))
+        body.append("<strong>Reason:</strong> ").append(Html.escape(facts.reason()))
                 .append("</p>\n");
         if (hasSomethingToSay(facts.instructorMessage())) {
             body.append("<p><strong>From your instructor:</strong><br>\n")
-                    .append(escape(facts.instructorMessage())).append("</p>\n");
+                    .append(Html.escape(facts.instructorMessage())).append("</p>\n");
         }
         return body.append("<p>You are receiving this because you are enrolled in this class.</p>\n")
                 .toString();
@@ -148,12 +148,5 @@ record NoticeMail(String subject, String text, String html) {
 
     private static boolean hasSomethingToSay(String message) {
         return message != null && !message.isBlank();
-    }
-
-    private static String escape(String raw) {
-        return raw.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;");
     }
 }
