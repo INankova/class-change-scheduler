@@ -25,6 +25,19 @@ class TimeArchitectureTest {
             .importPackages("com.classchange");
 
     @Test
+    void theAlgorithmReadsNothingButTheSnapshotItWasGiven() {
+        ArchRule rule = noClasses()
+                .that().resideInAPackage("com.classchange.makeup..")
+                .should().dependOnClassesThat()
+                .haveNameMatching(".*(Repository|JdbcClient|JdbcTemplate|EntityManager"
+                        + "|DataSource|Random|Clock)")
+                .because("design.md 3 makes the algorithm a pure function of the snapshot, "
+                        + "which is what lets a ranking be reproduced and explained");
+
+        rule.allowEmptyShould(true).check(PRODUCTION_CODE);
+    }
+
+    @Test
     void timeArrivesOnlyThroughTheInjectedClock() {
         ArchRule rule = noClasses()
                 .that().resideOutsideOfPackage("com.classchange.config..")

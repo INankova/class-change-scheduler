@@ -99,6 +99,10 @@ public final class SlotGrid {
         return minutes / SLOT_MINUTES;
     }
 
+    public static long wholeDay() {
+        return WITHIN_THE_DAY;
+    }
+
     public static long everyHalfHour() {
         long boundaries = 0L;
         for (int slot = 0; slot < SLOTS_PER_DAY; slot += 30 / SLOT_MINUTES) {
