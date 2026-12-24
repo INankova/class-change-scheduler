@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class NoticeMailTest {
 
+    private static final String LINK = "http://localhost:8080/api/ack/dGVzdA.c2ln";
+
     private static final NoticePayload FACTS = new NoticePayload("s1", 1, "DB101", "Databases",
             "2026-01-13", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness",
             "Sorry about this <script>alert(1)</script>", null);
@@ -19,7 +21,7 @@ class NoticeMailTest {
 
     @Test
     void aDigestCountsTheChangesBecauseNoSubjectHoldsFiveOfThem() {
-        NoticeMail mail = NoticeMail.of(List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
+        NoticeMail mail = NoticeMail.of(LINK, List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
                 new Noticed(NotificationKind.CANCELLATION, other())));
 
         assertThat(mail.subject()).isEqualTo("2 changes to your classes");
@@ -27,7 +29,7 @@ class NoticeMailTest {
 
     @Test
     void aDigestListsEveryChangeWithItsOwnTimeAndReason() {
-        NoticeMail mail = NoticeMail.of(List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
+        NoticeMail mail = NoticeMail.of(LINK, List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
                 new Noticed(NotificationKind.CANCELLATION, other())));
 
         assertThat(mail.text())
@@ -38,7 +40,7 @@ class NoticeMailTest {
 
     @Test
     void theSoonestClassComesFirstWhicheverWasAnnouncedFirst() {
-        NoticeMail mail = NoticeMail.of(List.of(new Noticed(NotificationKind.CANCELLATION, other()),
+        NoticeMail mail = NoticeMail.of(LINK, List.of(new Noticed(NotificationKind.CANCELLATION, other()),
                 new Noticed(NotificationKind.CANCELLATION, FACTS)));
 
         assertThat(mail.text().indexOf("Databases")).isLessThan(mail.text().indexOf("Algorithms"));
@@ -46,9 +48,9 @@ class NoticeMailTest {
 
     @Test
     void aDigestOfOneIsJustTheOrdinaryNotice() {
-        NoticeMail alone = NoticeMail.of(List.of(new Noticed(NotificationKind.CANCELLATION, FACTS)));
+        NoticeMail alone = NoticeMail.of(LINK, List.of(new Noticed(NotificationKind.CANCELLATION, FACTS)));
 
-        assertThat(alone).isEqualTo(NoticeMail.of(NotificationKind.CANCELLATION, FACTS));
+        assertThat(alone).isEqualTo(NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS));
         assertThat(alone.subject()).contains("Databases").contains("Tue 13 Jan");
     }
 
@@ -58,7 +60,7 @@ class NoticeMailTest {
                 "09:00", "10:30", "Europe/Sofia", "N-101", "Room flooded", null,
                 new NewTime("2026-01-14", "11:00", "12:30", "A-110"));
 
-        NoticeMail mail = NoticeMail.of(NotificationKind.RESCHEDULE, moved);
+        NoticeMail mail = NoticeMail.of(LINK, NotificationKind.RESCHEDULE, moved);
 
         assertThat(mail.subject()).contains("Wed 14 Jan", "11:00").doesNotContain("09:00");
         assertThat(mail.text()).contains("09:00").contains("11:00").contains("A-110");
@@ -67,23 +69,23 @@ class NoticeMailTest {
 
     @Test
     void theSubjectSaysWhatHappenedAndWhenWithoutNeedingTheBody() {
-        assertThat(NoticeMail.of(NotificationKind.CANCELLATION, FACTS).subject())
+        assertThat(NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS).subject())
                 .isEqualTo("Cancelled: Databases — Tue 13 Jan, 10:00");
     }
 
     @Test
     void everyKindOfChangeIntroducesItselfDifferently() {
-        assertThat(NoticeMail.of(NotificationKind.ABSENCE, FACTS).subject())
+        assertThat(NoticeMail.of(LINK, NotificationKind.ABSENCE, FACTS).subject())
                 .startsWith("Instructor away: Databases");
-        assertThat(NoticeMail.of(NotificationKind.RESCHEDULE, FACTS).subject())
+        assertThat(NoticeMail.of(LINK, NotificationKind.RESCHEDULE, FACTS).subject())
                 .startsWith("Moved: Databases");
-        assertThat(NoticeMail.of(NotificationKind.MAKEUP_SCHEDULED, FACTS).subject())
+        assertThat(NoticeMail.of(LINK, NotificationKind.MAKEUP_SCHEDULED, FACTS).subject())
                 .startsWith("Make-up: Databases");
     }
 
     @Test
     void theTextPartStandsOnItsOwn() {
-        String text = NoticeMail.of(NotificationKind.CANCELLATION, FACTS).text();
+        String text = NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS).text();
 
         assertThat(text).contains("Databases", "Tue 13 Jan", "10:00", "Europe/Sofia", "N-101",
                 "Illness");
@@ -92,7 +94,7 @@ class NoticeMailTest {
 
     @Test
     void theInstructorsWordsAreEscapedInHtmlAndLiteralInText() {
-        NoticeMail mail = NoticeMail.of(NotificationKind.CANCELLATION, FACTS);
+        NoticeMail mail = NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS);
 
         assertThat(mail.text()).contains("Sorry about this <script>alert(1)</script>");
         assertThat(mail.html()).contains("&lt;script&gt;alert(1)&lt;/script&gt;")
@@ -100,11 +102,61 @@ class NoticeMailTest {
     }
 
     @Test
+    void theMailCarriesOneLinkToConfirmAndNoOtherCallToAction() {
+        NoticeMail mail = NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS);
+
+        assertThat(mail.html()).containsOnlyOnce("<a href=\"" + LINK + "\"");
+        assertThat(countOf(mail.html(), "<a href")).isOne();
+        assertThat(countOf(mail.text(), LINK)).isOne();
+    }
+
+    @Test
+    void theConfirmationLinkIsInBothPartsBecauseSomeClientsShowOnlyText() {
+        NoticeMail mail = NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS);
+
+        assertThat(mail.text()).contains(LINK);
+        assertThat(mail.html()).contains(LINK);
+    }
+
+    @Test
+    void aDigestCarriesOneLinkForAllOfItRatherThanOnePerChange() {
+        NoticeMail mail = NoticeMail.of(LINK, List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
+                new Noticed(NotificationKind.RESCHEDULE, other())));
+
+        assertThat(mail.text()).contains("Databases", "Algorithms");
+        assertThat(countOf(mail.html(), "<a href")).isOne();
+        assertThat(countOf(mail.text(), LINK)).isOne();
+    }
+
+    @Test
+    void aNoticeWithNobodyToConfirmItSaysNothingAboutConfirming() {
+        NoticeMail receipt = NoticeMail.of(null, NotificationKind.CANCELLATION, FACTS);
+
+        assertThat(countOf(NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS).html(),
+                "<a href")).isOne();
+        assertThat(receipt.html()).doesNotContain("<a href").doesNotContain("/api/ack/");
+        assertThat(receipt.text()).doesNotContain("/api/ack/").doesNotContain("null");
+    }
+
+    @Test
+    void aLinkIsEscapedInTheHrefBecauseItComesFromConfiguration() {
+        NoticeMail mail = NoticeMail.of("http://h/api/ack/t?a=1&b=\"2\"",
+                NotificationKind.CANCELLATION, FACTS);
+
+        assertThat(mail.html()).contains("href=\"http://h/api/ack/t?a=1&amp;b=&quot;2&quot;\"");
+        assertThat(mail.text()).contains("http://h/api/ack/t?a=1&b=\"2\"");
+    }
+
+    private static int countOf(String body, String needle) {
+        return body.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+    }
+
+    @Test
     void aNoticeWithoutARoomOrAMessageSaysNeitherRatherThanNull() {
         NoticePayload bare = new NoticePayload("s1", 1, "DB101", "Databases", "2026-01-13", "10:00",
                 "11:30", "Europe/Sofia", null, "Illness", null, null);
 
-        NoticeMail mail = NoticeMail.of(NotificationKind.CANCELLATION, bare);
+        NoticeMail mail = NoticeMail.of(LINK, NotificationKind.CANCELLATION, bare);
 
         assertThat(mail.text()).contains("Databases", "Tue 13 Jan").doesNotContain("null");
         assertThat(mail.html()).contains("Databases").doesNotContain("null");

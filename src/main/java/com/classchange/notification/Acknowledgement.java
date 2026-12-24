@@ -26,10 +26,6 @@ public class Acknowledgement {
         this.clock = clock;
     }
 
-    public String tokenFor(List<UUID> notificationIds) {
-        return tokens.of(notificationIds, clock.instant());
-    }
-
     @Transactional
     public String by(String token) {
         Instant now = clock.instant();

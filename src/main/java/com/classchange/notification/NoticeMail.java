@@ -12,20 +12,20 @@ record NoticeMail(String subject, String text, String html) {
     private static final DateTimeFormatter DAY =
             DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
 
-    static NoticeMail of(NotificationKind kind, NoticePayload facts) {
-        return of(List.of(new Noticed(kind, facts)));
+    static NoticeMail of(String ackLink, NotificationKind kind, NoticePayload facts) {
+        return of(ackLink, List.of(new Noticed(kind, facts)));
     }
 
-    static NoticeMail of(List<Noticed> items) {
+    static NoticeMail of(String ackLink, List<Noticed> items) {
         List<Noticed> inOrder = items.stream()
                 .sorted(Comparator.comparing(Noticed::when))
                 .toList();
         return inOrder.size() == 1
-                ? single(inOrder.getFirst().kind(), inOrder.getFirst().facts())
-                : digest(inOrder);
+                ? single(inOrder.getFirst().kind(), inOrder.getFirst().facts(), ackLink)
+                : digest(inOrder, ackLink);
     }
 
-    private static NoticeMail digest(List<Noticed> items) {
+    private static NoticeMail digest(List<Noticed> items, String ackLink) {
         String subject = items.size() + " changes to your classes";
         StringBuilder text = new StringBuilder(subject).append('\n').append('\n');
         StringBuilder html = new StringBuilder("<h2>").append(Html.escape(subject)).append("</h2>\n");
@@ -64,19 +64,22 @@ record NoticeMail(String subject, String text, String html) {
             }
             html.append("Reason: ").append(Html.escape(facts.reason())).append("</p>\n");
         }
-        text.append("You are receiving this because you are enrolled in these classes.\n");
-        html.append("<p>You are receiving this because you are enrolled in these classes.</p>\n");
+        text.append(confirmText(ackLink))
+                .append("You are receiving this because you are enrolled in these classes.\n");
+        html.append(confirmHtml(ackLink))
+                .append("<p>You are receiving this because you are enrolled in these classes.</p>\n");
         return new NoticeMail(subject, text.toString(), html.toString());
     }
 
-    private static NoticeMail single(NotificationKind kind, NoticePayload facts) {
+    private static NoticeMail single(NotificationKind kind, NoticePayload facts, String ackLink) {
         NewTime moved = kind == NotificationKind.RESCHEDULE ? facts.movedTo() : null;
         String was = moment(facts.localDate(), facts.localStartTime());
         String when = moved == null ? was : moment(moved.localDate(), moved.localStartTime());
         String where = moved == null ? facts.roomCode() : moved.roomCode();
         String subject = headline(kind) + ": " + facts.courseTitle() + " — " + when;
-        return new NoticeMail(subject, text(kind, facts, when, moved == null ? null : was, where),
-                html(kind, facts, when, moved == null ? null : was, where));
+        return new NoticeMail(subject,
+                text(kind, facts, when, moved == null ? null : was, where, ackLink),
+                html(kind, facts, when, moved == null ? null : was, where, ackLink));
     }
 
     private static String moment(LocalDateTime at) {
@@ -97,7 +100,7 @@ record NoticeMail(String subject, String text, String html) {
     }
 
     private static String text(NotificationKind kind, NoticePayload facts, String when, String was,
-                               String where) {
+                               String where, String ackLink) {
         StringBuilder body = new StringBuilder();
         body.append(headline(kind)).append(": ").append(facts.courseTitle()).append('\n')
                 .append('\n')
@@ -116,13 +119,13 @@ record NoticeMail(String subject, String text, String html) {
             body.append('\n').append("From your instructor:\n")
                     .append(facts.instructorMessage()).append('\n');
         }
-        return body.append('\n')
+        return body.append(confirmText(ackLink))
                 .append("You are receiving this because you are enrolled in this class.\n")
                 .toString();
     }
 
     private static String html(NotificationKind kind, NoticePayload facts, String when, String was,
-                               String where) {
+                               String where, String ackLink) {
         StringBuilder body = new StringBuilder();
         body.append("<h2>").append(Html.escape(headline(kind))).append(": ")
                 .append(Html.escape(facts.courseTitle())).append("</h2>\n")
@@ -142,8 +145,22 @@ record NoticeMail(String subject, String text, String html) {
             body.append("<p><strong>From your instructor:</strong><br>\n")
                     .append(Html.escape(facts.instructorMessage())).append("</p>\n");
         }
-        return body.append("<p>You are receiving this because you are enrolled in this class.</p>\n")
+        return body.append(confirmHtml(ackLink))
+                .append("<p>You are receiving this because you are enrolled in this class.</p>\n")
                 .toString();
+    }
+
+    private static String confirmText(String ackLink) {
+        return ackLink == null
+                ? ""
+                : "\nLet your instructor know you saw this:\n" + ackLink + "\n\n";
+    }
+
+    private static String confirmHtml(String ackLink) {
+        return ackLink == null
+                ? ""
+                : "<p><a href=\"" + Html.escape(ackLink)
+                        + "\">Let your instructor know you saw this</a></p>\n";
     }
 
     private static boolean hasSomethingToSay(String message) {

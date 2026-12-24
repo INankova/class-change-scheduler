@@ -23,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 class MailEmailSender implements EmailSender {
 
     private final NotificationRepository notices;
+    private final AckLink links;
     private final StudentRepository students;
     private final InstructorRepository instructors;
     private final JavaMailSender mail;
@@ -30,10 +31,11 @@ class MailEmailSender implements EmailSender {
     private final String from;
     private final Clock clock;
 
-    MailEmailSender(NotificationRepository notices, StudentRepository students,
+    MailEmailSender(NotificationRepository notices, AckLink links, StudentRepository students,
                     InstructorRepository instructors, JavaMailSender mail, ObjectMapper json,
                     @Value("${classchange.notification.from}") String from, Clock clock) {
         this.notices = notices;
+        this.links = links;
         this.students = students;
         this.instructors = instructors;
         this.mail = mail;
@@ -53,7 +55,9 @@ class MailEmailSender implements EmailSender {
                         json.readValue(notice.getPayload(), NoticePayload.class)))
                 .sorted(Comparator.comparing(Noticed::when))
                 .toList();
-        NoticeMail body = NoticeMail.of(items);
+        NoticeMail body = NoticeMail.of(found.getFirst().getRecipientStudentId() == null
+                ? null
+                : links.forNotices(notificationIds), items);
         Instant stamp = clock.instant();
 
         MimeMessage message = mail.createMimeMessage();

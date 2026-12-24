@@ -7,10 +7,13 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 import com.classchange.announcement.AnnounceChange;
@@ -52,8 +55,13 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @TestPropertySource(properties = { "spring.mail.host=127.0.0.1", "spring.mail.port=3025" })
 class EmailDeliveryTest extends AbstractIntegrationTest {
@@ -75,6 +83,11 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private MockMvc mvc;
 
     @Autowired
     private TermRepository terms;
@@ -116,6 +129,7 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
     @BeforeEach
     @AfterEach
     void emptyTheSchema() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).build();
         jdbc.execute("""
                 TRUNCATE suppressed_address, notification_delivery, notification, change_announcement, class_session,
                          class_series_group, class_series_feature, class_series, course,
@@ -319,6 +333,60 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
         testClock.advance(PAST_THE_WINDOW);
         outbox.dispatchWhatIsDue();
         return session;
+    }
+
+    @Test
+    void theLinkInTheEmailIsOneTheEndpointAccepts() throws Exception {
+        announceAndDispatch();
+
+        MimeMessage student = Arrays.stream(MAIL.getReceivedMessages())
+                .filter(message -> addressOf(message).equals("s1@example.edu"))
+                .findFirst()
+                .orElseThrow();
+        String link = ackLinkIn(student);
+
+        mvc.perform(get(java.net.URI.create(link).getPath()))
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification
+                WHERE recipient_student_id IS NOT NULL AND acknowledged_at IS NOT NULL
+                """, Integer.class)).isOne();
+    }
+
+    @Test
+    void theInstructorsOwnReceiptCarriesNothingToConfirm() throws Exception {
+        announceAndDispatch();
+
+        MimeMessage receipt = Arrays.stream(MAIL.getReceivedMessages())
+                .filter(message -> addressOf(message).equals("teacher@example.edu"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(ackLinkIn(Arrays.stream(MAIL.getReceivedMessages())
+                .filter(message -> addressOf(message).equals("s1@example.edu"))
+                .findFirst()
+                .orElseThrow())).isNotNull();
+        Map<String, String> parts = new LinkedHashMap<>();
+        collectLeaves(receipt, parts);
+        assertThat(parts.values()).noneSatisfy(body -> assertThat(body).contains("/api/ack/"));
+    }
+
+    private static String ackLinkIn(MimeMessage message) throws Exception {
+        Map<String, String> parts = new LinkedHashMap<>();
+        collectLeaves(message, parts);
+        Matcher found = Pattern.compile("https?://\\S+/api/ack/[A-Za-z0-9_.-]+")
+                .matcher(String.join("\n", parts.values()));
+        assertThat(found.find()).as("no acknowledgement link in the email").isTrue();
+        return found.group();
+    }
+
+    private static String addressOf(MimeMessage message) {
+        try {
+            return message.getAllRecipients()[0].toString();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static Set<String> recipientsOf(MimeMessage[] messages) throws Exception {

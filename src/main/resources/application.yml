@@ -69,6 +69,7 @@ classchange:
     retry-backoff: PT1M,PT5M,PT25M,PT2H,PT6H
     ack-secret: ${ACK_SECRET}
     ack-link-life: P30D
+    base-url: ${APP_BASE_URL:http://localhost:8080}
     from: ${MAIL_FROM:no-reply@example.edu}
     reminder-min-interval: PT12H
   rooms:

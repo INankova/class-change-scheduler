@@ -24,7 +24,7 @@ import com.classchange.identity.Student;
 import com.classchange.identity.StudentGroup;
 import com.classchange.identity.StudentGroupRepository;
 import com.classchange.identity.StudentRepository;
-import com.classchange.notification.Acknowledgement;
+import com.classchange.notification.AckLink;
 import com.classchange.scheduling.Building;
 import com.classchange.scheduling.BuildingRepository;
 import com.classchange.scheduling.ClassSeries;
@@ -69,7 +69,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
     private AnnouncementService announcements;
 
     @Autowired
-    private Acknowledgement links;
+    private AckLink links;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -133,7 +133,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
         announce(1);
         UUID notice = noticeFor(studentIds.getFirst());
 
-        String page = mvc.perform(get("/api/ack/{token}", links.tokenFor(List.of(notice))))
+        String page = mvc.perform(get("/api/ack/{token}", tokenIn(links.forNotices(List.of(notice)))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
@@ -149,7 +149,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
     void clickingTwiceKeepsTheFirstMomentRatherThanMovingIt() throws Exception {
         announce(1);
         UUID notice = noticeFor(studentIds.getFirst());
-        String token = links.tokenFor(List.of(notice));
+        String token = tokenIn(links.forNotices(List.of(notice)));
 
         mvc.perform(get("/api/ack/{token}", token)).andExpect(status().isOk());
         Instant first = acknowledgedAt(notice);
@@ -169,7 +169,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
 
         assertThat(both).hasSize(2).contains(first);
 
-        String page = mvc.perform(get("/api/ack/{token}", links.tokenFor(both)))
+        String page = mvc.perform(get("/api/ack/{token}", tokenIn(links.forNotices(both))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
@@ -187,7 +187,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
                 WELL_AHEAD.plus(Duration.ofDays(1)), null, null));
         UUID notice = noticeFor(studentIds.getFirst());
 
-        String page = mvc.perform(get("/api/ack/{token}", links.tokenFor(List.of(notice))))
+        String page = mvc.perform(get("/api/ack/{token}", tokenIn(links.forNotices(List.of(notice)))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
@@ -200,7 +200,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
     void aLinkForAWithdrawnChangeSaysThereIsNothingToConfirm() throws Exception {
         announce(1);
         UUID notice = noticeFor(studentIds.getFirst());
-        String token = links.tokenFor(List.of(notice));
+        String token = tokenIn(links.forNotices(List.of(notice)));
         UUID announcementId = jdbc.queryForObject(
                 "SELECT announcement_id FROM notification WHERE id = ?", UUID.class, notice);
 
@@ -216,7 +216,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
         announce(2);
         UUID notice = noticeFor(studentIds.getFirst());
 
-        String page = mvc.perform(get("/api/ack/{token}", links.tokenFor(List.of(notice))))
+        String page = mvc.perform(get("/api/ack/{token}", tokenIn(links.forNotices(List.of(notice)))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
@@ -233,7 +233,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
         jdbc.update("UPDATE notification SET payload = replace(payload::text, 'Databases',"
                 + " '<script>x</script>')::jsonb WHERE id = ?", notice);
 
-        String page = mvc.perform(get("/api/ack/{token}", links.tokenFor(List.of(notice))))
+        String page = mvc.perform(get("/api/ack/{token}", tokenIn(links.forNotices(List.of(notice)))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
@@ -244,7 +244,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
     @Test
     void anExpiredLinkIsToldItIsGoneRatherThanBroken() throws Exception {
         announce(1);
-        String token = links.tokenFor(List.of(noticeFor(studentIds.getFirst())));
+        String token = tokenIn(links.forNotices(List.of(noticeFor(studentIds.getFirst()))));
 
         mvc.perform(get("/api/ack/{token}", token)).andExpect(status().isOk());
 
@@ -257,7 +257,7 @@ class AckEndpointTest extends AbstractIntegrationTest {
     @Test
     void aTamperedLinkIsRefusedAsNotOurs() throws Exception {
         announce(1);
-        String token = links.tokenFor(List.of(noticeFor(studentIds.getFirst())));
+        String token = tokenIn(links.forNotices(List.of(noticeFor(studentIds.getFirst()))));
 
         mvc.perform(get("/api/ack/{token}", token)).andExpect(status().isOk());
 
@@ -272,12 +272,16 @@ class AckEndpointTest extends AbstractIntegrationTest {
     void aLinkForANoticeThatIsGoneSaysThereIsNothingToConfirm() throws Exception {
         announce(1);
         UUID notice = noticeFor(studentIds.getFirst());
-        String token = links.tokenFor(List.of(notice));
+        String token = tokenIn(links.forNotices(List.of(notice)));
         jdbc.update("DELETE FROM notification_delivery WHERE notification_id = ?", notice);
         jdbc.update("DELETE FROM notification WHERE id = ?", notice);
 
         mvc.perform(get("/api/ack/{token}", token))
                 .andExpect(status().isNotFound());
+    }
+
+    private static String tokenIn(String link) {
+        return link.substring(link.lastIndexOf('/') + 1);
     }
 
     private Instant acknowledgedAt(UUID notificationId) {
