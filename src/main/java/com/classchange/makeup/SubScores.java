@@ -11,6 +11,8 @@ import java.util.function.ToDoubleFunction;
 
 import com.classchange.availability.AvailabilitySnapshot;
 import com.classchange.availability.GroupSession;
+import com.classchange.availability.Leaning;
+import com.classchange.availability.Preference;
 import com.classchange.availability.RoomSlots;
 import com.classchange.availability.SlotGrid;
 
@@ -46,8 +48,26 @@ public final class SubScores {
     private static final double THE_ROOM_IT_HAD = 0.15;
     private static final double THE_BUILDING_THEY_ARE_IN = 0.1;
     private static final double A_RUSHED_CHANGE = 0.4;
+    private static final double AN_HOUR_THEY_PREFER = 1.0;
+    private static final double AN_HOUR_UNSPOKEN_FOR = 0.6;
+    private static final double AN_HOUR_THEY_AVOID = 0.2;
+    private static final double ALREADY_ON_CAMPUS = 0.2;
 
     private SubScores() {
+    }
+
+    public static double of(Criterion criterion, AvailabilitySnapshot snapshot,
+                            Candidate candidate) {
+        return switch (criterion) {
+            case ATTENDANCE -> attendance(snapshot, candidate);
+            case RECENCY -> recency(candidate.date(), snapshot.originalDate());
+            case ADJACENCY -> adjacency(snapshot, candidate);
+            case TIME_OF_DAY -> timeOfDay(snapshot, candidate);
+            case ROOM_FIT -> roomFit(snapshot, candidate);
+            case INSTRUCTOR_PREFERENCE -> instructorPreference(snapshot, candidate);
+            case LOAD_BALANCE -> loadBalance(snapshot, candidate);
+            case TRAVEL -> travel(snapshot, candidate);
+        };
     }
 
     public static double recency(LocalDate candidate, LocalDate original) {
@@ -82,6 +102,38 @@ public final class SubScores {
             }
         }
         return false;
+    }
+
+    public static double instructorPreference(AvailabilitySnapshot snapshot, Candidate candidate) {
+        int day = snapshot.days().indexOf(candidate.date());
+        int starts = candidate.startSlot();
+        int ends = starts + SlotGrid.slotsFor(snapshot.sessionDuration());
+        double leaning = AN_HOUR_UNSPOKEN_FOR;
+        for (Preference window : snapshot.instructorPreferences()) {
+            if (window.day() != day) {
+                continue;
+            }
+            if (window.leaning() == Leaning.AVOID && overlaps(window, starts, ends)) {
+                leaning = AN_HOUR_THEY_AVOID;
+                break;
+            }
+            if (window.leaning() == Leaning.PREFERRED && holds(window, starts, ends)) {
+                leaning = AN_HOUR_THEY_PREFER;
+            }
+        }
+        long busy = snapshot.calendarOpen()[day] & ~snapshot.instructorFree()[day];
+        if (busy != 0L) {
+            leaning += ALREADY_ON_CAMPUS;
+        }
+        return Math.min(1.0, leaning);
+    }
+
+    private static boolean overlaps(Preference window, int starts, int ends) {
+        return window.fromSlot() < ends && starts < window.toSlot();
+    }
+
+    private static boolean holds(Preference window, int starts, int ends) {
+        return window.fromSlot() <= starts && ends <= window.toSlot();
     }
 
     public static double roomFit(AvailabilitySnapshot snapshot, Candidate candidate) {

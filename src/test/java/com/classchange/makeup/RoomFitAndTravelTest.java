@@ -263,7 +263,7 @@ class RoomFitAndTravelTest {
                     Set.of(), originalRoom, THE_DAY.minusDays(7), LocalTime.of(10, 0),
                     new long[] { open }, new long[] { open },
                     new long[] { SlotGrid.everyHalfHour() }, free, sizes, Map.of(), Map.of(),
-                    sessions, new TravelTimes(walks, 20), rooms);
+                    sessions, new TravelTimes(walks, 20), List.of(), rooms);
         }
     }
 }

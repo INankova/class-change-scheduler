@@ -1,6 +1,7 @@
 package com.classchange.availability;
 
 import java.time.DayOfWeek;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -24,6 +25,9 @@ import com.classchange.scheduling.Building;
 import com.classchange.scheduling.BuildingRepository;
 import com.classchange.scheduling.BuildingTravel;
 import com.classchange.scheduling.BuildingTravelRepository;
+import com.classchange.scheduling.InstructorPreference;
+import com.classchange.scheduling.InstructorPreferenceRepository;
+import com.classchange.scheduling.PreferenceKind;
 import com.classchange.scheduling.ClassSeries;
 import com.classchange.scheduling.ClassSeriesRepository;
 import com.classchange.scheduling.ClassSession;
@@ -50,6 +54,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 class SnapshotTest extends AbstractIntegrationTest {
 
@@ -92,6 +97,9 @@ class SnapshotTest extends AbstractIntegrationTest {
     private BuildingTravelRepository travelTimes;
 
     @Autowired
+    private InstructorPreferenceRepository leanings;
+
+    @Autowired
     private StudentRepository students;
 
     @Autowired
@@ -116,7 +124,7 @@ class SnapshotTest extends AbstractIntegrationTest {
                 TRUNCATE unavailability, class_session, room_booking, class_series_group,
                     class_series_feature, class_series, course, room, building,
                     academic_calendar, group_membership, student_group, student,
-                    building_travel, term
+                    building_travel, instructor_preference, term
                     RESTART IDENTITY CASCADE
                 """);
         instructor = UUID.randomUUID();
@@ -402,6 +410,51 @@ class SnapshotTest extends AbstractIntegrationTest {
         assertThat(snapshot.travelTimes().between(north, south))
                 .isEqualTo(snapshot.travelTimes().unknownRouteMinutes())
                 .isPositive();
+    }
+
+    @Test
+    void theWindowsTheInstructorDeclaredComeThroughAsSlots() {
+        leanings.saveAndFlush(new InstructorPreference(instructor, DayOfWeek.MONDAY,
+                LocalTime.of(9, 0), LocalTime.of(12, 0), PreferenceKind.PREFERRED));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.instructorPreferences()).containsExactly(new Preference(0,
+                SlotGrid.slotOf(LocalTime.of(9, 0)), SlotGrid.slotOf(LocalTime.of(12, 0)),
+                Leaning.PREFERRED));
+    }
+
+    @Test
+    void aWeeklyWindowLandsOnTheDayOfTheWindowAndNoOther() {
+        leanings.saveAndFlush(new InstructorPreference(instructor, DayOfWeek.WEDNESDAY,
+                LocalTime.of(16, 0), LocalTime.of(20, 0), PreferenceKind.AVOID));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.instructorPreferences())
+                .extracting(Preference::day, Preference::leaning)
+                .containsExactly(tuple(2, Leaning.AVOID));
+    }
+
+    @Test
+    void anotherInstructorsWindowsAreNoneOfThisSnapshotsBusiness() {
+        leanings.saveAndFlush(new InstructorPreference(UUID.randomUUID(), DayOfWeek.MONDAY,
+                LocalTime.of(9, 0), LocalTime.of(12, 0), PreferenceKind.AVOID));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.instructorPreferences()).isEmpty();
+    }
+
+    @Test
+    void whatTheSnapshotHandsOutAboutPreferencesCannotBeChanged() {
+        leanings.saveAndFlush(new InstructorPreference(instructor, DayOfWeek.MONDAY,
+                LocalTime.of(9, 0), LocalTime.of(12, 0), PreferenceKind.PREFERRED));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThatThrownBy(() -> snapshot.instructorPreferences().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     private UUID alsoEnrolled(Student student, String code, LocalDate day, LocalTime time) {
