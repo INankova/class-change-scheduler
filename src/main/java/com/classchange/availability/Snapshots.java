@@ -14,6 +14,8 @@ import com.classchange.scheduling.AffectedAudience;
 import com.classchange.scheduling.AffectedGroup;
 import com.classchange.scheduling.AffectedStudent;
 import com.classchange.scheduling.AffectedStudentsService;
+import com.classchange.scheduling.BuildingTravelMatrix;
+import com.classchange.scheduling.BuildingTravelService;
 import com.classchange.scheduling.ClassSeries;
 import com.classchange.scheduling.ClassSeriesRepository;
 import com.classchange.scheduling.ClassSession;
@@ -40,10 +42,12 @@ public class Snapshots {
     private final AffectedStudentsService affected;
     private final TeachingHours hours;
     private final Occupancy occupancy;
+    private final BuildingTravelService travel;
 
     Snapshots(ClassSessionRepository sessions, ClassSeriesRepository allSeries,
               TermRepository terms, RoomRepository rooms, RoomBookingRepository bookings,
-              AffectedStudentsService affected, TeachingHours hours, Occupancy occupancy) {
+              AffectedStudentsService affected, TeachingHours hours, Occupancy occupancy,
+              BuildingTravelService travel) {
         this.sessions = sessions;
         this.allSeries = allSeries;
         this.terms = terms;
@@ -52,6 +56,7 @@ public class Snapshots {
         this.affected = affected;
         this.hours = hours;
         this.occupancy = occupancy;
+        this.travel = travel;
     }
 
     @Transactional(readOnly = true)
@@ -95,6 +100,9 @@ public class Snapshots {
         Set<UUID> otherGroupIds = new LinkedHashSet<>();
         elsewhere.values().forEach(otherGroupIds::addAll);
         Map<UUID, long[]> otherGroupBusy = occupancy.groupsBusy(otherGroupIds, days, zone);
+        Map<UUID, List<GroupSession>> groupSessions =
+                occupancy.groupMeetings(groupIds, days, zone);
+        TravelTimes travelTimes = travelTimesOf(eligible, groupSessions);
 
         List<RoomSlots> eligibleRooms = new ArrayList<>();
         for (Room candidate : eligible) {
@@ -107,7 +115,26 @@ public class Snapshots {
                 audience.distinctCount(), required, roomOf(session), session.getLocalDate(),
                 session.getLocalStartTime(), freeWithin(open.calendarOpen(), instructorBusy),
                 open.calendarOpen(), open.periodStarts(), groupFree, groupSizes,
-                elsewhere, otherGroupBusy, eligibleRooms);
+                elsewhere, otherGroupBusy, groupSessions, travelTimes, eligibleRooms);
+    }
+
+    private TravelTimes travelTimesOf(List<Room> eligible,
+                                      Map<UUID, List<GroupSession>> groupSessions) {
+        Set<UUID> involved = new LinkedHashSet<>();
+        eligible.forEach(candidate -> involved.add(candidate.getBuildingId()));
+        groupSessions.values().forEach(held ->
+                held.forEach(meeting -> involved.add(meeting.buildingId())));
+
+        BuildingTravelMatrix matrix = travel.load();
+        Map<UUID, Map<UUID, Integer>> minutes = new LinkedHashMap<>();
+        for (UUID from : involved) {
+            Map<UUID, Integer> leg = new LinkedHashMap<>();
+            for (UUID to : involved) {
+                leg.put(to, matrix.minutesBetween(from, to));
+            }
+            minutes.put(from, leg);
+        }
+        return new TravelTimes(minutes, matrix.getUnknownRouteMinutes());
     }
 
     private UUID roomOf(ClassSession session) {

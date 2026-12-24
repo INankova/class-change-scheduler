@@ -19,6 +19,7 @@ import com.classchange.availability.AvailabilitySnapshot;
 import com.classchange.availability.Feature;
 import com.classchange.availability.RoomSlots;
 import com.classchange.availability.SlotGrid;
+import com.classchange.availability.TravelTimes;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -319,7 +320,7 @@ class SlotFinderPropertyTest {
                 from.distinctHeadcount(), from.requiredFeatures(), from.originalRoomId(),
                 from.originalDate(), from.originalStartTime(), instructorFree, calendarOpen,
                 periodStarts, groupFree, sizes, from.studentMemberships(), from.otherGroupBusy(),
-                rooms);
+                from.groupSessions(), from.travelTimes(), rooms);
     }
 
     private static long[] without(long[] masks, int dropped) {
@@ -409,7 +410,8 @@ class SlotFinderPropertyTest {
 
         return new AvailabilitySnapshot(SOFIA, days, Duration.ofMinutes(15L * slots), 1, Set.of(),
                 new UUID(seed, 300L), MONDAY.minusDays(7), SlotGrid.timeOf(0), instructorFree,
-                open, boundaries, groupFree, sizes, Map.of(), Map.of(), rooms);
+                open, boundaries, groupFree, sizes, Map.of(), Map.of(),
+                Map.of(), TravelTimes.assuming(20), rooms);
     }
 
     private static long openness(Random dice) {

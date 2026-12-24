@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,6 +63,19 @@ public class Occupancy {
               AND during && tstzrange(CAST(:from AS timestamptz), CAST(:to AS timestamptz), '[)')
             """;
 
+    private static final String GROUP_MEETINGS = """
+            SELECT member.group_id AS subject_id, meeting.starts_at, meeting.ends_at,
+                   venue.building_id
+            FROM class_session meeting
+            JOIN class_series_group member ON member.series_id = meeting.series_id
+            JOIN room_booking booking ON booking.id = meeting.room_booking_id
+            JOIN room venue ON venue.id = booking.room_id
+            WHERE member.group_id IN (:ids)
+              AND meeting.status IN ('SCHEDULED', 'MAKEUP')
+              AND meeting.during
+                  && tstzrange(CAST(:from AS timestamptz), CAST(:to AS timestamptz), '[)')
+            """;
+
     private final JdbcClient jdbc;
 
     Occupancy(JdbcClient jdbc) {
@@ -82,6 +96,43 @@ public class Occupancy {
     @Transactional(readOnly = true)
     public Map<UUID, long[]> roomsBusy(Collection<UUID> ids, List<LocalDate> days, ZoneId zone) {
         return busy(BUSY_ROOMS, ids, days, zone);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, List<GroupSession>> groupMeetings(Collection<UUID> ids, List<LocalDate> days,
+                                                       ZoneId zone) {
+        Map<UUID, List<GroupSession>> meetings = new LinkedHashMap<>();
+        for (UUID id : ids) {
+            meetings.put(id, new ArrayList<>());
+        }
+        if (meetings.isEmpty() || days.isEmpty()) {
+            return meetings;
+        }
+        for (Meeting held : meetingsOf(ids, days, zone)) {
+            for (int day = 0; day < days.size(); day++) {
+                long mask = SlotGrid.coveredOn(days.get(day), zone, held.from(), held.to());
+                if (mask == 0L) {
+                    continue;
+                }
+                meetings.get(held.subjectId()).add(new GroupSession(day,
+                        Long.numberOfTrailingZeros(mask),
+                        Long.SIZE - Long.numberOfLeadingZeros(mask), held.buildingId()));
+            }
+        }
+        meetings.replaceAll((id, held) -> List.copyOf(held));
+        return meetings;
+    }
+
+    private List<Meeting> meetingsOf(Collection<UUID> ids, List<LocalDate> days, ZoneId zone) {
+        return jdbc.sql(GROUP_MEETINGS)
+                .param("ids", ids)
+                .param("from", utc(days.getFirst().atStartOfDay(zone).toInstant()))
+                .param("to", utc(days.getLast().plusDays(1).atStartOfDay(zone).toInstant()))
+                .query((rs, row) -> new Meeting(rs.getObject("subject_id", UUID.class),
+                        rs.getObject("starts_at", OffsetDateTime.class).toInstant(),
+                        rs.getObject("ends_at", OffsetDateTime.class).toInstant(),
+                        rs.getObject("building_id", UUID.class)))
+                .list();
     }
 
     private Map<UUID, long[]> busy(String sql, Collection<UUID> ids, List<LocalDate> days,
@@ -119,5 +170,8 @@ public class Occupancy {
     }
 
     private record Commitment(UUID subjectId, Instant from, Instant to) {
+    }
+
+    private record Meeting(UUID subjectId, Instant from, Instant to, UUID buildingId) {
     }
 }

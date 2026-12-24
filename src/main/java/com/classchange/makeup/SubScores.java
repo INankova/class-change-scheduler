@@ -3,12 +3,15 @@ package com.classchange.makeup;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.ToDoubleFunction;
 
 import com.classchange.availability.AvailabilitySnapshot;
+import com.classchange.availability.GroupSession;
+import com.classchange.availability.RoomSlots;
 import com.classchange.availability.SlotGrid;
 
 public final class SubScores {
@@ -36,6 +39,13 @@ public final class SubScores {
     private static final double OUT_OF_HOURS = 0.1;
     private static final double OUTSIDE_THE_USUAL_BAND = 0.8;
     private static final double COMFORTABLE_HOURS_A_DAY = 6.0;
+    private static final double COMFORTABLY_FULL = 0.6;
+    private static final double SPARSELY_FULL = 0.3;
+    private static final double SPARSE_FIT = 0.3;
+    private static final double CAVERNOUS_FIT = 0.1;
+    private static final double THE_ROOM_IT_HAD = 0.15;
+    private static final double THE_BUILDING_THEY_ARE_IN = 0.1;
+    private static final double A_RUSHED_CHANGE = 0.4;
 
     private SubScores() {
     }
@@ -72,6 +82,114 @@ public final class SubScores {
             }
         }
         return false;
+    }
+
+    public static double roomFit(AvailabilitySnapshot snapshot, Candidate candidate) {
+        RoomSlots room = roomOf(snapshot, candidate.roomId());
+        double fit = fillGrade(snapshot.distinctHeadcount() / (double) room.capacity());
+        if (room.roomId().equals(snapshot.originalRoomId())) {
+            fit += THE_ROOM_IT_HAD;
+        }
+        if (room.buildingId().equals(buildingNextDoor(snapshot, candidate))) {
+            fit += THE_BUILDING_THEY_ARE_IN;
+        }
+        return Math.min(1.0, fit);
+    }
+
+    private static double fillGrade(double filled) {
+        if (filled >= COMFORTABLY_FULL) {
+            return 1.0;
+        }
+        if (filled >= SPARSELY_FULL) {
+            return SPARSE_FIT + (filled - SPARSELY_FULL) * (1.0 - SPARSE_FIT)
+                    / (COMFORTABLY_FULL - SPARSELY_FULL);
+        }
+        return CAVERNOUS_FIT;
+    }
+
+    private static UUID buildingNextDoor(AvailabilitySnapshot snapshot, Candidate candidate) {
+        int day = snapshot.days().indexOf(candidate.date());
+        int ends = candidate.startSlot() + SlotGrid.slotsFor(snapshot.sessionDuration());
+        UUID building = null;
+        int nearest = Integer.MAX_VALUE;
+        for (List<GroupSession> held : snapshot.groupSessions().values()) {
+            for (GroupSession meeting : held) {
+                if (meeting.day() != day) {
+                    continue;
+                }
+                int gap = slotsBetween(meeting, candidate.startSlot(), ends);
+                if (gap < nearest) {
+                    nearest = gap;
+                    building = meeting.buildingId();
+                }
+            }
+        }
+        return building;
+    }
+
+    private static int slotsBetween(GroupSession meeting, int starts, int ends) {
+        if (meeting.toSlot() <= starts) {
+            return starts - meeting.toSlot();
+        }
+        if (meeting.fromSlot() >= ends) {
+            return meeting.fromSlot() - ends;
+        }
+        return 0;
+    }
+
+    public static double travel(AvailabilitySnapshot snapshot, Candidate candidate) {
+        RoomSlots room = roomOf(snapshot, candidate.roomId());
+        int day = snapshot.days().indexOf(candidate.date());
+        int ends = candidate.startSlot() + SlotGrid.slotsFor(snapshot.sessionDuration());
+        return headcountWeighted(snapshot, group -> {
+            double score = 1.0;
+            GroupSession before = null;
+            GroupSession after = null;
+            for (GroupSession meeting : snapshot.groupSessions()
+                    .getOrDefault(group, List.of())) {
+                if (meeting.day() != day) {
+                    continue;
+                }
+                if (meeting.toSlot() <= candidate.startSlot()
+                        && (before == null || meeting.toSlot() > before.toSlot())) {
+                    before = meeting;
+                }
+                if (meeting.fromSlot() >= ends
+                        && (after == null || meeting.fromSlot() < after.fromSlot())) {
+                    after = meeting;
+                }
+            }
+            if (tooTightToWalk(snapshot, before, candidate.startSlot() - toSlotOf(before), room)) {
+                score -= A_RUSHED_CHANGE;
+            }
+            if (tooTightToWalk(snapshot, after, fromSlotOf(after) - ends, room)) {
+                score -= A_RUSHED_CHANGE;
+            }
+            return clampedToUnit(score);
+        });
+    }
+
+    private static boolean tooTightToWalk(AvailabilitySnapshot snapshot, GroupSession meeting,
+                                          int gapInSlots, RoomSlots room) {
+        return meeting != null && gapInSlots * MINUTES_PER_SLOT
+                < snapshot.travelTimes().between(meeting.buildingId(), room.buildingId());
+    }
+
+    private static int toSlotOf(GroupSession meeting) {
+        return meeting == null ? 0 : meeting.toSlot();
+    }
+
+    private static int fromSlotOf(GroupSession meeting) {
+        return meeting == null ? 0 : meeting.fromSlot();
+    }
+
+    private static RoomSlots roomOf(AvailabilitySnapshot snapshot, UUID roomId) {
+        for (RoomSlots room : snapshot.eligibleRooms()) {
+            if (room.roomId().equals(roomId)) {
+                return room;
+            }
+        }
+        throw new IllegalArgumentException("room " + roomId + " is not one the snapshot offers");
     }
 
     public static double timeOfDay(AvailabilitySnapshot snapshot, Candidate candidate) {
@@ -113,8 +231,8 @@ public final class SubScores {
     public static double loadBalance(AvailabilitySnapshot snapshot, Candidate candidate) {
         int day = snapshot.days().indexOf(candidate.date());
         double adding = snapshot.sessionDuration().toMinutes() / (double) MINUTES_PER_HOUR;
-        return headcountWeighted(snapshot, free -> {
-            long busy = snapshot.calendarOpen()[day] & ~free[day];
+        return headcountWeighted(snapshot, group -> {
+            long busy = snapshot.calendarOpen()[day] & ~snapshot.groupFree().get(group)[day];
             double taken = Long.bitCount(busy) * (double) MINUTES_PER_SLOT / MINUTES_PER_HOUR;
             return clampedToUnit(1.0 - (taken + adding) / COMFORTABLE_HOURS_A_DAY);
         });
@@ -127,19 +245,19 @@ public final class SubScores {
     public static double adjacency(AvailabilitySnapshot snapshot, Candidate candidate) {
         int day = snapshot.days().indexOf(candidate.date());
         int slots = SlotGrid.slotsFor(snapshot.sessionDuration());
-        return headcountWeighted(snapshot, free -> closenessTo(
-                snapshot.calendarOpen()[day] & ~free[day], candidate.startSlot(), slots));
+        return headcountWeighted(snapshot, group -> closenessTo(snapshot.calendarOpen()[day]
+                & ~snapshot.groupFree().get(group)[day], candidate.startSlot(), slots));
     }
 
     private static double headcountWeighted(AvailabilitySnapshot snapshot,
-                                            ToDoubleFunction<long[]> perGroup) {
+                                            ToDoubleFunction<UUID> perGroup) {
         double byHeadcount = 0.0;
         double people = 0.0;
         double byGroup = 0.0;
         int groups = 0;
 
         for (Map.Entry<UUID, long[]> group : snapshot.groupFree().entrySet()) {
-            double score = perGroup.applyAsDouble(group.getValue());
+            double score = perGroup.applyAsDouble(group.getKey());
             int size = snapshot.groupSizes().getOrDefault(group.getKey(), 0);
             byHeadcount += score * size;
             people += size;

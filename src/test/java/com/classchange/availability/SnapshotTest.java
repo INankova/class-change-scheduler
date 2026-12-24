@@ -22,6 +22,8 @@ import com.classchange.scheduling.AcademicCalendar;
 import com.classchange.scheduling.AcademicCalendarRepository;
 import com.classchange.scheduling.Building;
 import com.classchange.scheduling.BuildingRepository;
+import com.classchange.scheduling.BuildingTravel;
+import com.classchange.scheduling.BuildingTravelRepository;
 import com.classchange.scheduling.ClassSeries;
 import com.classchange.scheduling.ClassSeriesRepository;
 import com.classchange.scheduling.ClassSession;
@@ -87,6 +89,9 @@ class SnapshotTest extends AbstractIntegrationTest {
     private UnavailabilityRepository blackouts;
 
     @Autowired
+    private BuildingTravelRepository travelTimes;
+
+    @Autowired
     private StudentRepository students;
 
     @Autowired
@@ -110,7 +115,8 @@ class SnapshotTest extends AbstractIntegrationTest {
         jdbc.execute("""
                 TRUNCATE unavailability, class_session, room_booking, class_series_group,
                     class_series_feature, class_series, course, room, building,
-                    academic_calendar, group_membership, student_group, student, term
+                    academic_calendar, group_membership, student_group, student,
+                    building_travel, term
                     RESTART IDENTITY CASCADE
                 """);
         instructor = UUID.randomUUID();
@@ -344,6 +350,58 @@ class SnapshotTest extends AbstractIntegrationTest {
                 .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> snapshot.otherGroupBusy().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void theSnapshotCarriesWhereEachGroupIsAlreadyExpectedToBe() {
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        UUID theBuilding = rooms.findById(room).orElseThrow().getBuildingId();
+        assertThat(snapshot.groupSessions().get(group))
+                .containsExactly(new GroupSession(0, SlotGrid.slotOf(CLASS_STARTS),
+                        SlotGrid.slotOf(CLASS_STARTS.plusMinutes(90)), theBuilding));
+    }
+
+    @Test
+    void aMeetingWithNoRoomBookedIsNowhereToWalkToOrFrom() {
+        ZonedDateTime starts = ZonedDateTime.of(MONDAY.plusDays(1), LocalTime.of(14, 0), SOFIA);
+        sessions.saveAndFlush(new ClassSession(series, instructor, starts,
+                starts.plusMinutes(60), null, SessionStatus.SCHEDULED));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.groupSessions().get(group)).hasSize(1).allSatisfy(held -> {
+            assertThat(held.day()).isZero();
+            assertThat(held.buildingId()).isNotNull();
+        });
+        long onTuesday = snapshot.calendarOpen()[1] & ~snapshot.groupFree().get(group)[1];
+        assertThat(onTuesday).isNotZero();
+    }
+
+    @Test
+    void theSnapshotKnowsHowLongTheWalkBetweenTwoBuildingsTakes() {
+        UUID north = rooms.findById(room).orElseThrow().getBuildingId();
+        UUID south = buildings.saveAndFlush(new Building("FAR-SOUTH")).getId();
+        rooms.saveAndFlush(new Room("S-101", south, 40, Set.of()));
+        travelTimes.saveAndFlush(new BuildingTravel(north, south, 25));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.travelTimes().between(north, south)).isEqualTo(25);
+        assertThat(snapshot.travelTimes().between(north, north)).isZero();
+    }
+
+    @Test
+    void aRouteNobodyHasMeasuredFallsBackToTheConfiguredGuess() {
+        UUID north = rooms.findById(room).orElseThrow().getBuildingId();
+        UUID south = buildings.saveAndFlush(new Building("UNMEASURED")).getId();
+        rooms.saveAndFlush(new Room("U-101", south, 40, Set.of()));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.travelTimes().between(north, south))
+                .isEqualTo(snapshot.travelTimes().unknownRouteMinutes())
+                .isPositive();
     }
 
     private UUID alsoEnrolled(Student student, String code, LocalDate day, LocalTime time) {
