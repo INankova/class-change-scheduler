@@ -33,10 +33,13 @@ class TimeArchitectureTest {
                         + "|DataSource)")
                 .orShould().dependOnClassesThat()
                 .resideInAPackage("com.classchange.makeup.policy..")
+                .orShould().dependOnClassesThat()
+                .resideInAPackage("com.classchange.makeup.proposal..")
                 .because("design.md 3 makes the algorithm a pure function of the snapshot, "
-                        + "which is what lets a ranking be reproduced and explained; the one "
-                        + "package that may read a database is makeup.policy, and nothing in "
-                        + "the scoring package may reach into it");
+                        + "which is what lets a ranking be reproduced and explained; the only "
+                        + "packages that may read a database are makeup.policy and "
+                        + "makeup.proposal, and nothing in the scoring package may reach "
+                        + "into either");
 
         rule.allowEmptyShould(true).check(PRODUCTION_CODE);
     }
