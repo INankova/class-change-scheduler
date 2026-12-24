@@ -26,6 +26,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SplitSessionTest {
 
+    private static Outcome.Found found(Outcome outcome) {
+        assertThat(outcome).isInstanceOf(Outcome.Found.class);
+        return (Outcome.Found) outcome;
+    }
+
     private static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
     private static final LocalDate MONDAY = LocalDate.of(2026, 4, 13);
     private static final Instant LONG_AGO = MONDAY.minusDays(60)
@@ -36,7 +41,7 @@ class SplitSessionTest {
 
     @Test
     void aPairIsOfferedOnlyOnceTheRungThatAllowsItHasBeenReached() {
-        Climb climb = Ladder.climb(onlyHalvesEverFit(), LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(onlyHalvesEverFit(), LONG_AGO));
 
         assertThat(climb.applied()).contains(Relaxation.TWO_HALF_SESSIONS);
         assertThat(climb.ranking().all()).isNotEmpty()
@@ -58,7 +63,7 @@ class SplitSessionTest {
 
     @Test
     void theTwoHalvesNeverFallOnTheSameDay() {
-        Climb climb = Ladder.climb(onlyHalvesEverFit(), LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(onlyHalvesEverFit(), LONG_AGO));
 
         assertThat(climb.ranking().all()).isNotEmpty().allSatisfy(offer -> {
             Sitting.Twice pair = (Sitting.Twice) offer.sitting();
@@ -68,7 +73,7 @@ class SplitSessionTest {
 
     @Test
     void theEarlierHalfIsAlwaysTheFirstOfTheTwo() {
-        Climb climb = Ladder.climb(onlyHalvesEverFit(), LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(onlyHalvesEverFit(), LONG_AGO));
 
         assertThat(climb.ranking().all()).isNotEmpty().allSatisfy(offer -> {
             Sitting.Twice pair = (Sitting.Twice) offer.sitting();
@@ -77,18 +82,18 @@ class SplitSessionTest {
     }
 
     @Test
-    void oneFeasibleDayCannotBeSplitInTwoAndYieldsNothing() {
-        Climb climb = Ladder.climb(loosened ->
+    void oneFeasibleDayCannotBeSplitInTwoAndSaysWhyInstead() {
+        Outcome outcome = Ladder.climb(loosened ->
                 loosened.contains(Relaxation.TWO_HALF_SESSIONS)
                         ? halvesOn(List.of(MONDAY), aRoom(80, Set.of()), HALF)
                         : nothingFits(), LONG_AGO);
 
-        assertThat(climb.ranking().all()).isEmpty();
+        assertThat(outcome).isInstanceOf(Outcome.NothingFound.class);
     }
 
     @Test
     void onlyTheBestSlotOfEachDayIsOfferedAsAHalf() {
-        Climb climb = Ladder.climb(onlyHalvesEverFit(), LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(onlyHalvesEverFit(), LONG_AGO));
 
         List<LocalDate> everyHalf = new ArrayList<>();
         climb.ranking().all().forEach(offer -> {
@@ -103,7 +108,7 @@ class SplitSessionTest {
 
     @Test
     void theHalfOfferedForADayIsTheBestSlotOfThatDayAndNotMerelyOneOfThem() {
-        Climb climb = Ladder.climb(onlyHalvesEverFit(), LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(onlyHalvesEverFit(), LONG_AGO));
         AvailabilitySnapshot snapshot = halvesOn(threeDays(), aRoom(80, Set.of()), HALF)
                 .snapshot();
 
@@ -195,8 +200,8 @@ class SplitSessionTest {
 
     @Test
     void aSplitThatWasNeverAskedForIsNotDressedUpAsOne() {
-        Climb climb = Ladder.climb(loosened -> halvesOn(threeDays(), aRoom(80, Set.of()), WHOLE),
-                LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(loosened -> halvesOn(threeDays(), aRoom(80, Set.of()), WHOLE),
+                LONG_AGO));
 
         assertThat(climb.applied()).isEmpty();
         assertThat(climb.ranking().all()).isNotEmpty()
@@ -204,7 +209,7 @@ class SplitSessionTest {
                         .isInstanceOf(Sitting.Once.class));
     }
 
-    private static Map<LocalDate, Set<Integer>> startSlotsPerDay(Climb climb) {
+    private static Map<LocalDate, Set<Integer>> startSlotsPerDay(Outcome.Found climb) {
         Map<LocalDate, Set<Integer>> starts = new LinkedHashMap<>();
         climb.ranking().all().forEach(offer -> {
             Sitting.Twice pair = (Sitting.Twice) offer.sitting();
