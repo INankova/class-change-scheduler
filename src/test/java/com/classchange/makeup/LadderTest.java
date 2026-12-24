@@ -26,6 +26,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LadderTest {
 
+    private static Outcome.Found found(Outcome outcome) {
+        assertThat(outcome).isInstanceOf(Outcome.Found.class);
+        return (Outcome.Found) outcome;
+    }
+
     private static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
     private static final LocalDate MONDAY = LocalDate.of(2026, 4, 13);
     private static final Instant LONG_AGO = MONDAY.minusDays(30)
@@ -36,7 +41,7 @@ class LadderTest {
     void nothingIsLoosenedWhenTheStrictSearchAlreadyFindsSomething() {
         Asked asked = new Asked(loosened -> attemptOn(aRoomThatIsFree()));
 
-        Climb climb = Ladder.climb(asked, LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(asked, LONG_AGO));
 
         assertThat(climb.applied()).isEmpty();
         assertThat(climb.ranking().all()).isNotEmpty();
@@ -48,7 +53,7 @@ class LadderTest {
         Asked asked = new Asked(loosened -> loosened.contains(Relaxation.LATER_TEACHING_HOURS)
                 ? attemptOn(aRoomThatIsFree()) : halvingWhenAsked(aRoomWithNoFreeSlotAtAll(), loosened));
 
-        Climb climb = Ladder.climb(asked, LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(asked, LONG_AGO));
 
         assertThat(climb.applied()).containsExactlyInAnyOrder(
                 Relaxation.LONGER_WINDOW, Relaxation.LATER_TEACHING_HOURS);
@@ -91,7 +96,7 @@ class LadderTest {
         Asked asked = new Asked(loosened -> loosened.size() < 3
                 ? halvingWhenAsked(aRoomWithNoFreeSlotAtAll(), loosened) : attemptOn(aRoomThatIsFree()));
 
-        Climb climb = Ladder.climb(asked, LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(asked, LONG_AGO));
 
         assertThat(climb.ranking().all()).isNotEmpty().allSatisfy(offer ->
                 assertThat(offer.relaxations()).isEqualTo(climb.applied()));
@@ -99,14 +104,16 @@ class LadderTest {
     }
 
     @Test
-    void anExhaustedLadderComesBackEmptyRatherThanPretending() {
+    void anExhaustedLadderSaysWhyRatherThanHandingBackAnEmptyList() {
         Asked asked = new Asked(loosened -> halvingWhenAsked(aRoomWithNoFreeSlotAtAll(), loosened));
 
-        Climb climb = Ladder.climb(asked, LONG_AGO);
+        Outcome outcome = Ladder.climb(asked, LONG_AGO);
 
-        assertThat(climb.ranking().all()).isEmpty();
-        assertThat(climb.ranking().shown()).isEmpty();
-        assertThat(climb.applied()).containsExactlyInAnyOrder(Relaxation.values());
+        assertThat(outcome).isInstanceOfSatisfying(Outcome.NothingFound.class, nothing -> {
+            assertThat(nothing.why()).isNotNull();
+            assertThat(nothing.everythingTried())
+                    .containsExactlyInAnyOrder(Relaxation.values());
+        });
     }
 
     @Test
@@ -132,14 +139,14 @@ class LadderTest {
     void aRoomThatSeatsExactlyThoseWhoCanComeIsGoodEnough() {
         Asked asked = new Asked(loosened -> attemptOn(aRoomThatIsFree(30, Set.of())));
 
-        Climb climb = Ladder.climb(asked, LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(asked, LONG_AGO));
 
         assertThat(climb.ranking().all()).isNotEmpty();
     }
 
     @Test
     void whatTheClimbHandsOutCannotBeChanged() {
-        Climb climb = Ladder.climb(loosened -> attemptOn(aRoomThatIsFree()), LONG_AGO);
+        Outcome.Found climb = found(Ladder.climb(loosened -> attemptOn(aRoomThatIsFree()), LONG_AGO));
 
         assertThat(climb.applied()).isUnmodifiable();
         assertThat(climb.ranking().all()).isUnmodifiable();
@@ -151,7 +158,7 @@ class LadderTest {
         Asked nineteen = new Asked(loosened ->
                 whenTenCannotCome(aRoomThatIsFree(19, Set.of())));
 
-        assertThat(Ladder.climb(twenty, LONG_AGO).ranking().all()).isNotEmpty();
+        assertThat(found(Ladder.climb(twenty, LONG_AGO)).ranking().all()).isNotEmpty();
         assertThatThrownBy(() -> Ladder.climb(nineteen, LONG_AGO))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("19")

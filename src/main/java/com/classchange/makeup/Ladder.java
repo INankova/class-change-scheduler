@@ -21,29 +21,36 @@ public final class Ladder {
     private Ladder() {
     }
 
-    public static Climb climb(Function<Set<Relaxation>, Attempt> attempts, Instant notBefore) {
+    public static Outcome climb(Function<Set<Relaxation>, Attempt> attempts,
+                                Instant notBefore) {
         Set<Relaxation> loosened = new LinkedHashSet<>();
         Attempt strict = attempts.apply(Set.of());
-        Climb reached = rank(strict, strict, Set.of(), notBefore);
+        Attempt latest = strict;
+        Ranking reached = rank(strict, strict, Set.of(), notBefore);
+        if (!reached.all().isEmpty()) {
+            return new Outcome.Found(reached, Set.of());
+        }
         for (Relaxation rung : Relaxation.values()) {
-            if (!reached.ranking().all().isEmpty()) {
-                return reached;
-            }
             loosened.add(rung);
             Set<Relaxation> applied = Set.copyOf(loosened);
-            reached = rank(strict, attempts.apply(applied), applied, notBefore);
+            latest = attempts.apply(applied);
+            reached = rank(strict, latest, applied, notBefore);
+            if (!reached.all().isEmpty()) {
+                return new Outcome.Found(reached, applied);
+            }
         }
-        return reached;
+        return new Outcome.NothingFound(
+                Obstacles.limitingFactor(latest.snapshot(), notBefore),
+                Obstacles.nearMisses(latest.snapshot(), notBefore), Set.copyOf(loosened));
     }
 
-    private static Climb rank(Attempt strict, Attempt attempt, Set<Relaxation> applied,
-                              Instant notBefore) {
+    private static Ranking rank(Attempt strict, Attempt attempt, Set<Relaxation> applied,
+                                Instant notBefore) {
         List<Candidate> found = SlotFinder.find(attempt.snapshot(), notBefore);
         List<Sitting> sittings = applied.contains(Relaxation.TWO_HALF_SESSIONS)
                 ? pairsAcrossDays(attempt, found) : Sitting.each(found);
         refuseWhatIsNeverRelaxed(strict.snapshot(), attempt.snapshot(), sittings, applied);
-        return new Climb(Ranking.of(attempt.snapshot(), sittings, attempt.policy(), applied),
-                applied);
+        return Ranking.of(attempt.snapshot(), sittings, attempt.policy(), applied);
     }
 
     private static List<Sitting> pairsAcrossDays(Attempt attempt, List<Candidate> found) {
