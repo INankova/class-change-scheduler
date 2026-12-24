@@ -26,10 +26,18 @@ public class TeachingHours {
 
     @Transactional(readOnly = true)
     public OpenDays inWindow(UUID termId, LocalDate from, LocalDate to) {
+        return inWindow(termId, from, to, LocalTime.MIN);
+    }
+
+    @Transactional(readOnly = true)
+    public OpenDays inWindow(UUID termId, LocalDate from, LocalDate to,
+                             LocalTime noEarlierEndThan) {
         Term term = terms.findById(termId).orElseThrow(() -> new UnknownTermException(termId));
         List<LocalDate> days = calendar.teachingDays(termId, from, to);
 
-        long open = SlotGrid.between(term.getTeachingFrom(), term.getTeachingTo());
+        LocalTime ends = term.getTeachingTo().isAfter(noEarlierEndThan)
+                ? term.getTeachingTo() : noEarlierEndThan;
+        long open = SlotGrid.between(term.getTeachingFrom(), ends);
         long boundaries = boundariesOf(term.getPeriodStarts());
 
         long[] calendarOpen = new long[days.size()];

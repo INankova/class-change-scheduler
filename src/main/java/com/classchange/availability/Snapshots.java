@@ -1,8 +1,11 @@
 package com.classchange.availability;
 
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -36,6 +39,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class Snapshots {
 
+    private static final LocalTime INTO_THE_EVENING = LocalTime.of(21, 30);
+
     private final ClassSessionRepository sessions;
     private final ClassSeriesRepository allSeries;
     private final TermRepository terms;
@@ -64,7 +69,22 @@ public class Snapshots {
     }
 
     @Transactional(readOnly = true)
+    public ZoneId campusZoneOf(UUID sessionId) {
+        ClassSession session = sessions.findById(sessionId)
+                .orElseThrow(() -> new UnknownSessionException(sessionId));
+        ClassSeries series = allSeries.findById(session.getSeriesId())
+                .orElseThrow(() -> new UnknownSessionException(sessionId));
+        return terms.findById(series.getTermId())
+                .orElseThrow(() -> new UnknownSessionException(sessionId)).getCampusZone();
+    }
+
+    @Transactional(readOnly = true)
     public AvailabilitySnapshot forSession(UUID sessionId, LocalDate from, LocalDate to) {
+        return forSession(sessionId, SearchTerms.asTimetabled(from, to, Integer.MAX_VALUE));
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilitySnapshot forSession(UUID sessionId, SearchTerms searching) {
         ClassSession session = sessions.findById(sessionId)
                 .orElseThrow(() -> new UnknownSessionException(sessionId));
         ClassSeries series = allSeries.findById(session.getSeriesId())
@@ -74,7 +94,9 @@ public class Snapshots {
         ZoneId zone = term.getCampusZone();
 
         AffectedAudience audience = affected.forSession(sessionId);
-        OpenDays open = hours.inWindow(series.getTermId(), from, to);
+        OpenDays open = onlyTheFirst(hours.inWindow(series.getTermId(), searching.from(),
+                searching.to(), searching.intoTheEvening() ? INTO_THE_EVENING : LocalTime.MIN),
+                searching.atMostTeachingDays());
         List<LocalDate> days = open.days();
 
         Set<UUID> groupIds = new LinkedHashSet<>();
@@ -84,8 +106,16 @@ public class Snapshots {
             groupSizes.put(affectedGroup.groupId(), affectedGroup.memberCount());
         }
 
+        Map<UUID, Set<UUID>> elsewhere = affected.secondaryGroupsOf(
+                audience.students().stream().map(AffectedStudent::studentId).toList(),
+                groupIds, days.getFirst(), days.getLast());
+
+        Duration duration = searching.halfLength()
+                ? series.getDuration().dividedBy(2) : series.getDuration();
         Set<Feature> required = featuresOf(series.getRequiredFeatures());
-        List<Room> eligible = rooms.findEligible(audience.distinctCount(),
+        List<Room> eligible = rooms.findEligible(
+                searching.onlyThoseWhoCanCome() ? whoCouldStillCome(audience, elsewhere)
+                        : audience.distinctCount(),
                 series.getRequiredFeatures());
 
         long[] instructorBusy = occupancy
@@ -98,9 +128,6 @@ public class Snapshots {
         Map<UUID, long[]> groupFree = new LinkedHashMap<>();
         groupBusy.forEach((id, busy) -> groupFree.put(id, freeWithin(open.calendarOpen(), busy)));
 
-        Map<UUID, Set<UUID>> elsewhere = affected.secondaryGroupsOf(
-                audience.students().stream().map(AffectedStudent::studentId).toList(),
-                groupIds, days.getFirst(), days.getLast());
         Set<UUID> otherGroupIds = new LinkedHashSet<>();
         elsewhere.values().forEach(otherGroupIds::addAll);
         Map<UUID, long[]> otherGroupBusy = occupancy.groupsBusy(otherGroupIds, days, zone);
@@ -116,11 +143,31 @@ public class Snapshots {
                     freeWithin(open.calendarOpen(), roomBusy.get(candidate.getId()))));
         }
 
-        return new AvailabilitySnapshot(zone, days, series.getDuration(),
+        return new AvailabilitySnapshot(zone, days, duration,
                 audience.distinctCount(), required, roomOf(session), session.getLocalDate(),
                 session.getLocalStartTime(), freeWithin(open.calendarOpen(), instructorBusy),
                 open.calendarOpen(), open.periodStarts(), groupFree, groupSizes,
                 elsewhere, otherGroupBusy, groupSessions, travelTimes, leanings, eligibleRooms);
+    }
+
+    private static int whoCouldStillCome(AffectedAudience audience,
+                                         Map<UUID, Set<UUID>> elsewhere) {
+        int couldClash = 0;
+        for (Set<UUID> secondary : elsewhere.values()) {
+            if (!secondary.isEmpty()) {
+                couldClash++;
+            }
+        }
+        return Math.max(1, audience.distinctCount() - couldClash);
+    }
+
+    private static OpenDays onlyTheFirst(OpenDays open, int atMost) {
+        if (open.days().size() <= atMost) {
+            return open;
+        }
+        return new OpenDays(open.days().subList(0, atMost),
+                Arrays.copyOf(open.calendarOpen(), atMost),
+                Arrays.copyOf(open.periodStarts(), atMost));
     }
 
     private List<Preference> preferencesOf(UUID instructorId, List<LocalDate> days) {

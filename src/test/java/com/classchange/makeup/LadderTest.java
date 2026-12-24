@@ -125,14 +125,14 @@ class LadderTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("LAB");
     }
-
     @Test
-    void aRoomSmallerThanTheNumberWhoCanComeIsRefusedHoweverFarDownTheLadder() {
-        Asked asked = new Asked(loosened -> attemptOn(aRoomThatIsFree(29, Set.of())));
+    void aRoomSmallerThanTheNumberWhoCanComeIsNeverOfferedHoweverFarDownTheLadder() {
+        Asked asked = new Asked(loosened -> halvingWhenAsked(aRoomThatIsFree(29, Set.of()), loosened));
 
-        assertThatThrownBy(() -> Ladder.climb(asked, LONG_AGO))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("29");
+        Outcome outcome = Ladder.climb(asked, LONG_AGO);
+
+        assertThat(outcome).isInstanceOf(Outcome.NothingFound.class);
+        assertThat(asked.everyRequest).hasSize(Relaxation.values().length + 1);
     }
 
     @Test
@@ -154,18 +154,19 @@ class LadderTest {
 
     @Test
     void aRoomTooSmallForEveryoneButBigEnoughForThoseWhoCanComeIsTheWholePointOfR4() {
-        Asked twenty = new Asked(loosened -> whenTenCannotCome(aRoomThatIsFree(20, Set.of())));
+        Asked twenty = new Asked(loosened -> whenTenCannotCome(aRoomThatIsFree(20, Set.of()), loosened));
         Asked nineteen = new Asked(loosened ->
-                whenTenCannotCome(aRoomThatIsFree(19, Set.of())));
+                whenTenCannotCome(aRoomThatIsFree(19, Set.of()), loosened));
 
         assertThat(found(Ladder.climb(twenty, LONG_AGO)).ranking().all()).isNotEmpty();
-        assertThatThrownBy(() -> Ladder.climb(nineteen, LONG_AGO))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("19")
-                .hasMessageContaining("20");
+        assertThat(Ladder.climb(nineteen, LONG_AGO))
+                .isInstanceOf(Outcome.NothingFound.class);
     }
 
-    private static Attempt whenTenCannotCome(List<RoomSlots> rooms) {
+    private static Attempt whenTenCannotCome(List<RoomSlots> rooms,
+                                             Set<Relaxation> loosened) {
+        Duration asked = loosened.contains(Relaxation.TWO_HALF_SESSIONS)
+                ? Duration.ofMinutes(45) : Duration.ofMinutes(90);
         long open = SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(20, 0));
         UUID elsewhere = UUID.randomUUID();
         Map<UUID, Set<UUID>> who = new LinkedHashMap<>();
@@ -173,7 +174,7 @@ class LadderTest {
             who.put(UUID.randomUUID(), student < 10 ? Set.of(elsewhere) : Set.<UUID>of());
         }
         return new Attempt(new AvailabilitySnapshot(SOFIA, List.of(MONDAY),
-                Duration.ofMinutes(90), 30, Set.of(), THE_ROOM, MONDAY.minusDays(7),
+                asked, 30, Set.of(), THE_ROOM, MONDAY.minusDays(7),
                 LocalTime.of(10, 0), new long[] { open }, new long[] { open },
                 new long[] { SlotGrid.everyHalfHour() }, Map.of(), Map.of(), who,
                 Map.of(elsewhere, new long[] { open }), Map.of(),

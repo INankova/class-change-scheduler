@@ -50,7 +50,9 @@ public final class Ladder {
         List<Sitting> sittings = applied.contains(Relaxation.TWO_HALF_SESSIONS)
                 ? pairsAcrossDays(attempt, found) : Sitting.each(found);
         refuseWhatIsNeverRelaxed(strict.snapshot(), attempt.snapshot(), sittings, applied);
-        return Ranking.of(attempt.snapshot(), sittings, attempt.policy(), applied);
+        return Ranking.of(attempt.snapshot(),
+                onlyWhereTheRoomHoldsThem(attempt.snapshot(), sittings),
+                attempt.policy(), applied);
     }
 
     private static List<Sitting> pairsAcrossDays(Attempt attempt, List<Candidate> found) {
@@ -111,13 +113,25 @@ public final class Ladder {
             throw new IllegalStateException("room " + room.roomId() + " does not have "
                     + strict.requiredFeatures() + ", which is never relaxed");
         }
-        int whoCanCome = SubScores.whoCanCome(relaxed,
-                everyHalfOf(sitting).toArray(new Candidate[0]));
-        if (room.capacity() < whoCanCome) {
-            throw new IllegalStateException("room " + room.roomId() + " seats "
-                    + room.capacity() + " but " + whoCanCome
-                    + " can come, which is never relaxed");
+    }
+
+    private static List<Sitting> onlyWhereTheRoomHoldsThem(AvailabilitySnapshot snapshot,
+                                                           List<Sitting> sittings) {
+        List<Sitting> roomy = new ArrayList<>();
+        for (Sitting sitting : sittings) {
+            Candidate[] halves = everyHalfOf(sitting).toArray(new Candidate[0]);
+            int whoCanCome = SubScores.whoCanCome(snapshot, halves);
+            boolean holdsThem = true;
+            for (Candidate half : halves) {
+                if (roomOf(snapshot, half.roomId()).capacity() < whoCanCome) {
+                    holdsThem = false;
+                }
+            }
+            if (holdsThem) {
+                roomy.add(sitting);
+            }
         }
+        return roomy;
     }
 
     private static List<Candidate> everyHalfOf(Sitting sitting) {
