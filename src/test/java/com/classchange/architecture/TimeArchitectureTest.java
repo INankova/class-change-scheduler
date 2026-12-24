@@ -27,12 +27,27 @@ class TimeArchitectureTest {
     @Test
     void theAlgorithmReadsNothingButTheSnapshotItWasGiven() {
         ArchRule rule = noClasses()
-                .that().resideInAPackage("com.classchange.makeup..")
+                .that().resideInAPackage("com.classchange.makeup")
                 .should().dependOnClassesThat()
                 .haveNameMatching(".*(Repository|JdbcClient|JdbcTemplate|EntityManager"
-                        + "|DataSource|Random|Clock)")
+                        + "|DataSource)")
+                .orShould().dependOnClassesThat()
+                .resideInAPackage("com.classchange.makeup.policy..")
                 .because("design.md 3 makes the algorithm a pure function of the snapshot, "
-                        + "which is what lets a ranking be reproduced and explained");
+                        + "which is what lets a ranking be reproduced and explained; the one "
+                        + "package that may read a database is makeup.policy, and nothing in "
+                        + "the scoring package may reach into it");
+
+        rule.allowEmptyShould(true).check(PRODUCTION_CODE);
+    }
+
+    @Test
+    void nothingInTheAlgorithmReadsTheClockOrRollsADie() {
+        ArchRule rule = noClasses()
+                .that().resideInAPackage("com.classchange.makeup..")
+                .should().dependOnClassesThat().haveNameMatching(".*(Random|Clock)")
+                .because("a ranking that depends on when it was asked for, or on chance, "
+                        + "cannot be reproduced or explained afterwards");
 
         rule.allowEmptyShould(true).check(PRODUCTION_CODE);
     }

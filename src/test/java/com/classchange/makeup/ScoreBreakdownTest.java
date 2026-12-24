@@ -21,7 +21,6 @@ import com.classchange.availability.TravelTimes;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 class ScoreBreakdownTest {
@@ -33,14 +32,6 @@ class ScoreBreakdownTest {
     private static final double PRECISELY = 1e-9;
 
     @Test
-    void theDefaultWeightsAddUpToExactlyOne() {
-        double total = Criterion.defaultWeights().values().stream()
-                .mapToDouble(Double::doubleValue).sum();
-
-        assertThat(total).isCloseTo(1.0, within(PRECISELY));
-    }
-
-    @Test
     void everyCriterionIsScoredAndNoneIsLeftOut() {
         ScoreBreakdown breakdown = asGoodAsItGets();
 
@@ -50,21 +41,20 @@ class ScoreBreakdownTest {
 
     @Test
     void eachWeightedValueIsItsRawValueTimesItsWeight() {
-        ScoreBreakdown breakdown = ScoreBreakdown.of(aMixedCandidate(), at(TEN),
-                Criterion.defaultWeights());
+        SuggestionPolicy policy = balanced();
+        ScoreBreakdown breakdown = ScoreBreakdown.of(aMixedCandidate(), at(TEN), policy);
 
         for (Criterion criterion : Criterion.values()) {
             assertThat(breakdown.weighted().get(criterion))
                     .as("%s", criterion)
-                    .isCloseTo(breakdown.raw().get(criterion) * criterion.defaultWeight(),
+                    .isCloseTo(breakdown.raw().get(criterion) * policy.weights().get(criterion),
                             within(PRECISELY));
         }
     }
 
     @Test
     void theTotalIsTheSumOfTheWeightedValuesAndNothingElse() {
-        ScoreBreakdown breakdown = ScoreBreakdown.of(aMixedCandidate(), at(TEN),
-                Criterion.defaultWeights());
+        ScoreBreakdown breakdown = ScoreBreakdown.of(aMixedCandidate(), at(TEN), balanced());
 
         double summed = breakdown.weighted().values().stream()
                 .mapToDouble(Double::doubleValue).sum();
@@ -88,7 +78,7 @@ class ScoreBreakdownTest {
         for (int slot = SlotGrid.slotOf(LocalTime.of(8, 0));
                 slot <= SlotGrid.slotOf(LocalTime.of(19, 0)); slot++) {
             ScoreBreakdown breakdown = ScoreBreakdown.of(aMixedCandidate(),
-                    new Candidate(THE_DAY, slot, THE_ROOM), Criterion.defaultWeights());
+                    new Candidate(THE_DAY, slot, THE_ROOM), balanced());
 
             assertThat(breakdown.total()).as("slot %d", slot).isBetween(0.0, 1.0);
             seen.add(breakdown.total());
@@ -98,44 +88,75 @@ class ScoreBreakdownTest {
     }
 
     @Test
-    void weightsOfTheirOwnAreHonouredRatherThanTheDefaults() {
+    void theWeightsOfThePolicyGivenAreUsedAndNoOthers() {
         Map<Criterion, Double> onlyAttendance = new EnumMap<>(Criterion.class);
         for (Criterion criterion : Criterion.values()) {
             onlyAttendance.put(criterion, criterion == Criterion.ATTENDANCE ? 1.0 : 0.0);
         }
+        SuggestionPolicy single = new SuggestionPolicy(1, Preset.BEST_ATTENDANCE, onlyAttendance,
+                0.85, 6.0);
 
-        ScoreBreakdown breakdown = ScoreBreakdown.of(aMixedCandidate(), at(TEN), onlyAttendance);
+        ScoreBreakdown breakdown = ScoreBreakdown.of(aMixedCandidate(), at(TEN), single);
 
         assertThat(breakdown.total())
                 .isCloseTo(breakdown.raw().get(Criterion.ATTENDANCE), within(PRECISELY));
     }
 
     @Test
-    void aWeightingThatForgetsACriterionIsRefusedRatherThanTreatedAsZero() {
-        Map<Criterion, Double> incomplete = new EnumMap<>(Criterion.defaultWeights());
-        incomplete.remove(Criterion.TRAVEL);
+    void theBreakdownRemembersWhichPolicyMadeItSoAnOldRankingCanBeExplained() {
+        Map<Criterion, Double> weights = new EnumMap<>(balanced().weights());
+        SuggestionPolicy second = new SuggestionPolicy(2, Preset.FEWEST_EXTRA_TRIPS, weights,
+                0.85, 6.0);
 
-        assertThatThrownBy(() -> ScoreBreakdown.of(aMixedCandidate(), at(TEN), incomplete))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("TRAVEL");
+        ScoreBreakdown breakdown = ScoreBreakdown.of(aMixedCandidate(), at(TEN), second);
+
+        assertThat(breakdown.policyVersion()).isEqualTo(2);
+        assertThat(breakdown.preset()).isEqualTo(Preset.FEWEST_EXTRA_TRIPS);
+    }
+
+    @Test
+    void howComfortableADayIsCountedComesFromThePolicyAndNotFromTheCode() {
+        Map<Criterion, Double> onlyLoad = new EnumMap<>(Criterion.class);
+        for (Criterion criterion : Criterion.values()) {
+            onlyLoad.put(criterion, criterion == Criterion.LOAD_BALANCE ? 1.0 : 0.0);
+        }
+        AvailabilitySnapshot snapshot = aMixedCandidate();
+
+        double shortDay = ScoreBreakdown.of(snapshot, at(TEN),
+                new SuggestionPolicy(1, Preset.BALANCED, onlyLoad, 0.85, 3.0)).total();
+        double longDay = ScoreBreakdown.of(snapshot, at(TEN),
+                new SuggestionPolicy(1, Preset.BALANCED, onlyLoad, 0.85, 12.0)).total();
+
+        assertThat(longDay).isGreaterThan(shortDay);
     }
 
     @Test
     void whatTheBreakdownHandsOutCannotBeChanged() {
         ScoreBreakdown breakdown = asGoodAsItGets();
 
-        assertThatThrownBy(() -> breakdown.raw().put(Criterion.TRAVEL, 0.0))
-                .isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> breakdown.weighted().put(Criterion.TRAVEL, 0.0))
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThat(breakdown.raw()).isUnmodifiable();
+        assertThat(breakdown.weighted()).isUnmodifiable();
     }
 
     private static Candidate at(LocalTime start) {
         return new Candidate(THE_DAY, SlotGrid.slotOf(start), THE_ROOM);
     }
 
+    private static SuggestionPolicy balanced() {
+        Map<Criterion, Double> weights = new EnumMap<>(Criterion.class);
+        weights.put(Criterion.ATTENDANCE, 0.32);
+        weights.put(Criterion.RECENCY, 0.18);
+        weights.put(Criterion.ADJACENCY, 0.14);
+        weights.put(Criterion.TIME_OF_DAY, 0.10);
+        weights.put(Criterion.ROOM_FIT, 0.08);
+        weights.put(Criterion.INSTRUCTOR_PREFERENCE, 0.08);
+        weights.put(Criterion.LOAD_BALANCE, 0.06);
+        weights.put(Criterion.TRAVEL, 0.04);
+        return new SuggestionPolicy(1, Preset.BALANCED, weights, 0.85, 6.0);
+    }
+
     private static ScoreBreakdown asGoodAsItGets() {
-        return ScoreBreakdown.of(nothingToHoldAgainstIt(), at(TEN), Criterion.defaultWeights());
+        return ScoreBreakdown.of(nothingToHoldAgainstIt(), at(TEN), balanced());
     }
 
     private static AvailabilitySnapshot nothingToHoldAgainstIt() {

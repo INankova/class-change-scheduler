@@ -6,7 +6,7 @@ import java.util.Map;
 import com.classchange.availability.AvailabilitySnapshot;
 
 public record ScoreBreakdown(Map<Criterion, Double> raw, Map<Criterion, Double> weighted,
-                             double total) {
+                             double total, int policyVersion, Preset preset) {
 
     public ScoreBreakdown {
         raw = Map.copyOf(raw);
@@ -14,20 +14,17 @@ public record ScoreBreakdown(Map<Criterion, Double> raw, Map<Criterion, Double> 
     }
 
     public static ScoreBreakdown of(AvailabilitySnapshot snapshot, Candidate candidate,
-                                    Map<Criterion, Double> weights) {
+                                    SuggestionPolicy policy) {
         Map<Criterion, Double> raw = new EnumMap<>(Criterion.class);
         Map<Criterion, Double> weighted = new EnumMap<>(Criterion.class);
         double total = 0.0;
         for (Criterion criterion : Criterion.values()) {
-            Double weight = weights.get(criterion);
-            if (weight == null) {
-                throw new IllegalArgumentException("no weight was given for " + criterion);
-            }
-            double score = SubScores.of(criterion, snapshot, candidate);
+            double score = SubScores.of(criterion, snapshot, candidate, policy);
+            double weight = policy.weights().get(criterion);
             raw.put(criterion, score);
             weighted.put(criterion, score * weight);
             total += score * weight;
         }
-        return new ScoreBreakdown(raw, weighted, total);
+        return new ScoreBreakdown(raw, weighted, total, policy.version(), policy.preset());
     }
 }

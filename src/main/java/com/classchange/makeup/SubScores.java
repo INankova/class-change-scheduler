@@ -40,7 +40,6 @@ public final class SubScores {
     private static final double EVENING_HOURS = 0.4;
     private static final double OUT_OF_HOURS = 0.1;
     private static final double OUTSIDE_THE_USUAL_BAND = 0.8;
-    private static final double COMFORTABLE_HOURS_A_DAY = 6.0;
     private static final double COMFORTABLY_FULL = 0.6;
     private static final double SPARSELY_FULL = 0.3;
     private static final double SPARSE_FIT = 0.3;
@@ -57,7 +56,7 @@ public final class SubScores {
     }
 
     public static double of(Criterion criterion, AvailabilitySnapshot snapshot,
-                            Candidate candidate) {
+                            Candidate candidate, SuggestionPolicy policy) {
         return switch (criterion) {
             case ATTENDANCE -> attendance(snapshot, candidate);
             case RECENCY -> recency(candidate.date(), snapshot.originalDate());
@@ -65,7 +64,7 @@ public final class SubScores {
             case TIME_OF_DAY -> timeOfDay(snapshot, candidate);
             case ROOM_FIT -> roomFit(snapshot, candidate);
             case INSTRUCTOR_PREFERENCE -> instructorPreference(snapshot, candidate);
-            case LOAD_BALANCE -> loadBalance(snapshot, candidate);
+            case LOAD_BALANCE -> loadBalance(snapshot, candidate, policy.comfortableHoursADay());
             case TRAVEL -> travel(snapshot, candidate);
         };
     }
@@ -280,13 +279,14 @@ public final class SubScores {
         return latest < 0 || (start >= earliest && start <= latest);
     }
 
-    public static double loadBalance(AvailabilitySnapshot snapshot, Candidate candidate) {
+    public static double loadBalance(AvailabilitySnapshot snapshot, Candidate candidate,
+                                     double comfortableHoursADay) {
         int day = snapshot.days().indexOf(candidate.date());
         double adding = snapshot.sessionDuration().toMinutes() / (double) MINUTES_PER_HOUR;
         return headcountWeighted(snapshot, group -> {
             long busy = snapshot.calendarOpen()[day] & ~snapshot.groupFree().get(group)[day];
             double taken = Long.bitCount(busy) * (double) MINUTES_PER_SLOT / MINUTES_PER_HOUR;
-            return clampedToUnit(1.0 - (taken + adding) / COMFORTABLE_HOURS_A_DAY);
+            return clampedToUnit(1.0 - (taken + adding) / comfortableHoursADay);
         });
     }
 
