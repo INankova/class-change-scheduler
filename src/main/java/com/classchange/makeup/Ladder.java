@@ -1,8 +1,14 @@
 package com.classchange.makeup;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -17,42 +23,101 @@ public final class Ladder {
 
     public static Climb climb(Function<Set<Relaxation>, Attempt> attempts, Instant notBefore) {
         Set<Relaxation> loosened = new LinkedHashSet<>();
-        Climb reached = tryWith(attempts, loosened, notBefore);
+        Attempt strict = attempts.apply(Set.of());
+        Climb reached = rank(strict, strict, Set.of(), notBefore);
         for (Relaxation rung : Relaxation.values()) {
             if (!reached.ranking().all().isEmpty()) {
                 return reached;
             }
             loosened.add(rung);
-            reached = tryWith(attempts, loosened, notBefore);
+            Set<Relaxation> applied = Set.copyOf(loosened);
+            reached = rank(strict, attempts.apply(applied), applied, notBefore);
         }
         return reached;
     }
 
-    private static Climb tryWith(Function<Set<Relaxation>, Attempt> attempts,
-                                 Set<Relaxation> loosened, Instant notBefore) {
-        Set<Relaxation> applied = Set.copyOf(loosened);
-        Attempt attempt = attempts.apply(applied);
+    private static Climb rank(Attempt strict, Attempt attempt, Set<Relaxation> applied,
+                              Instant notBefore) {
         List<Candidate> found = SlotFinder.find(attempt.snapshot(), notBefore);
-        refuseWhatIsNeverRelaxed(attempt.snapshot(), found);
-        return new Climb(Ranking.of(attempt.snapshot(), found, attempt.policy(), applied),
+        List<Sitting> sittings = applied.contains(Relaxation.TWO_HALF_SESSIONS)
+                ? pairsAcrossDays(attempt, found) : Sitting.each(found);
+        refuseWhatIsNeverRelaxed(strict.snapshot(), attempt.snapshot(), sittings, applied);
+        return new Climb(Ranking.of(attempt.snapshot(), sittings, attempt.policy(), applied),
                 applied);
     }
 
-    private static void refuseWhatIsNeverRelaxed(AvailabilitySnapshot snapshot,
-                                                 List<Candidate> found) {
+    private static List<Sitting> pairsAcrossDays(Attempt attempt, List<Candidate> found) {
+        Map<LocalDate, Candidate> bestOfEachDay = new LinkedHashMap<>();
         for (Candidate candidate : found) {
-            RoomSlots room = roomOf(snapshot, candidate.roomId());
-            if (!room.features().containsAll(snapshot.requiredFeatures())) {
-                throw new IllegalStateException("room " + room.roomId() + " does not have "
-                        + snapshot.requiredFeatures() + ", which is never relaxed");
-            }
-            int whoCanCome = SubScores.whoCanCome(snapshot, candidate);
-            if (room.capacity() < whoCanCome) {
-                throw new IllegalStateException("room " + room.roomId() + " seats "
-                        + room.capacity() + " but " + whoCanCome
-                        + " can come, which is never relaxed");
+            bestOfEachDay.merge(candidate.date(), candidate,
+                    (standing, rival) -> betterOf(attempt, standing, rival));
+        }
+        List<Candidate> halves = new ArrayList<>(bestOfEachDay.values());
+        halves.sort(Comparator.comparing(Candidate::date));
+
+        List<Sitting> pairs = new ArrayList<>();
+        for (int first = 0; first < halves.size(); first++) {
+            for (int second = first + 1; second < halves.size(); second++) {
+                pairs.add(new Sitting.Twice(halves.get(first), halves.get(second)));
             }
         }
+        return pairs;
+    }
+
+    private static Candidate betterOf(Attempt attempt, Candidate standing, Candidate rival) {
+        double standingScore = ScoreBreakdown
+                .of(attempt.snapshot(), standing, attempt.policy()).total();
+        double rivalScore = ScoreBreakdown
+                .of(attempt.snapshot(), rival, attempt.policy()).total();
+        if (standingScore != rivalScore) {
+            return standingScore > rivalScore ? standing : rival;
+        }
+        if (standing.startSlot() != rival.startSlot()) {
+            return standing.startSlot() < rival.startSlot() ? standing : rival;
+        }
+        return standing.roomId().compareTo(rival.roomId()) <= 0 ? standing : rival;
+    }
+
+    private static void refuseWhatIsNeverRelaxed(AvailabilitySnapshot strict,
+                                                 AvailabilitySnapshot relaxed,
+                                                 List<Sitting> sittings,
+                                                 Set<Relaxation> applied) {
+        if (applied.contains(Relaxation.TWO_HALF_SESSIONS)) {
+            Duration both = relaxed.sessionDuration().multipliedBy(2);
+            if (both.compareTo(strict.sessionDuration()) > 0) {
+                throw new IllegalStateException("two halves of " + relaxed.sessionDuration()
+                        + " run longer than the " + strict.sessionDuration()
+                        + " they replace, which is never relaxed");
+            }
+        }
+        for (Sitting sitting : sittings) {
+            for (Candidate candidate : everyHalfOf(sitting)) {
+                holdTheRoomTo(strict, relaxed, sitting, candidate);
+            }
+        }
+    }
+
+    private static void holdTheRoomTo(AvailabilitySnapshot strict, AvailabilitySnapshot relaxed,
+                                      Sitting sitting, Candidate candidate) {
+        RoomSlots room = roomOf(relaxed, candidate.roomId());
+        if (!room.features().containsAll(strict.requiredFeatures())) {
+            throw new IllegalStateException("room " + room.roomId() + " does not have "
+                    + strict.requiredFeatures() + ", which is never relaxed");
+        }
+        int whoCanCome = SubScores.whoCanCome(relaxed,
+                everyHalfOf(sitting).toArray(new Candidate[0]));
+        if (room.capacity() < whoCanCome) {
+            throw new IllegalStateException("room " + room.roomId() + " seats "
+                    + room.capacity() + " but " + whoCanCome
+                    + " can come, which is never relaxed");
+        }
+    }
+
+    private static List<Candidate> everyHalfOf(Sitting sitting) {
+        return switch (sitting) {
+            case Sitting.Once(Candidate only) -> List.of(only);
+            case Sitting.Twice(Candidate first, Candidate second) -> List.of(first, second);
+        };
     }
 
     private static RoomSlots roomOf(AvailabilitySnapshot snapshot, UUID roomId) {

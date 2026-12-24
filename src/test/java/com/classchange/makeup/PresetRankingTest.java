@@ -29,6 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PresetRankingTest extends AbstractIntegrationTest {
 
+    private static Candidate leading(Suggestion offer) {
+        return switch (offer.sitting()) {
+            case Sitting.Once(Candidate only) -> only;
+            case Sitting.Twice(Candidate first, _) -> first;
+        };
+    }
+
     private static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
     private static final LocalDate MONDAY = LocalDate.of(2026, 4, 13);
     private static final UUID NORTH = UUID.randomUUID();
@@ -130,10 +137,10 @@ class PresetRankingTest extends AbstractIntegrationTest {
     }
 
     private List<String> rankedOn(AvailabilitySnapshot timetable, Preset preset) {
-        Ranking ranking = Ranking.of(timetable, List.copyOf(candidates().values()),
+        Ranking ranking = Ranking.of(timetable, Sitting.each(List.copyOf(candidates().values())),
                 policies.current(preset), Set.of());
         List<String> order = new ArrayList<>();
-        ranking.all().forEach(offer -> order.add(labelOf(offer.candidate())
+        ranking.all().forEach(offer -> order.add(labelOf(leading(offer))
                 + " " + offer.tier() + String.format(" %.4f", offer.score().total())));
         return order;
     }

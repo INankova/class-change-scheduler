@@ -75,26 +75,35 @@ public final class SubScores {
         return candidate.isBefore(original) ? score * BEFORE_THE_ORIGINAL : score;
     }
 
-    public static double attendance(AvailabilitySnapshot snapshot, Candidate candidate) {
+    public static double attendance(AvailabilitySnapshot snapshot, Candidate... sittings) {
         int headcount = snapshot.distinctHeadcount();
         if (headcount == 0) {
             return EVERYBODY_CAN_COME;
         }
-        return whoCanCome(snapshot, candidate) / (double) headcount;
+        return whoCanCome(snapshot, sittings) / (double) headcount;
     }
 
-    public static int whoCanCome(AvailabilitySnapshot snapshot, Candidate candidate) {
-        int day = snapshot.days().indexOf(candidate.date());
-        long during = SlotGrid.run(candidate.startSlot(),
-                SlotGrid.slotsFor(snapshot.sessionDuration()));
-
+    public static int whoCanCome(AvailabilitySnapshot snapshot, Candidate... sittings) {
         int keptAway = 0;
         for (Set<UUID> elsewhere : snapshot.studentMemberships().values()) {
-            if (clashes(snapshot, elsewhere, day, during)) {
+            if (clashesWithAnyOf(snapshot, elsewhere, sittings)) {
                 keptAway++;
             }
         }
         return snapshot.distinctHeadcount() - keptAway;
+    }
+
+    private static boolean clashesWithAnyOf(AvailabilitySnapshot snapshot, Set<UUID> groups,
+                                            Candidate... sittings) {
+        for (Candidate sitting : sittings) {
+            int day = snapshot.days().indexOf(sitting.date());
+            long during = SlotGrid.run(sitting.startSlot(),
+                    SlotGrid.slotsFor(snapshot.sessionDuration()));
+            if (clashes(snapshot, groups, day, during)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean clashes(AvailabilitySnapshot snapshot, Set<UUID> groups, int day,
