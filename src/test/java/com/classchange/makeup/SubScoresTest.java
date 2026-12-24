@@ -26,6 +26,7 @@ class SubScoresTest {
     private static final LocalDate THE_DAY = LocalDate.of(2026, 4, 20);
     private static final Duration NINETY_MINUTES = Duration.ofMinutes(90);
     private static final double PRECISELY = 1e-9;
+    private static final double COMFORT = 6.0;
     private static final TravelTimes NO_TRAVEL = TravelTimes.assuming(20);
 
     @Test
@@ -404,7 +405,7 @@ class SubScoresTest {
 
     @Test
     void aDayWithNothingOnItLeavesTheMostRoomForOneMore() {
-        assertThat(SubScores.loadBalance(noTimetable(), at(LocalTime.of(10, 0))))
+        assertThat(SubScores.loadBalance(noTimetable(), at(LocalTime.of(10, 0)), COMFORT))
                 .isCloseTo(1.0 - 1.5 / 6.0, within(PRECISELY));
     }
 
@@ -412,9 +413,9 @@ class SubScoresTest {
     void aDayAlreadyAtItsLimitLeavesNoneAtAll() {
         AvailabilitySnapshot full = oneDay(busy(LocalTime.of(8, 0), LocalTime.of(12, 30)), 30);
 
-        assertThat(SubScores.loadBalance(full, at(LocalTime.of(14, 0))))
+        assertThat(SubScores.loadBalance(full, at(LocalTime.of(14, 0)), COMFORT))
                 .isCloseTo(0.0, within(PRECISELY));
-        assertThat(SubScores.loadBalance(noTimetable(), at(LocalTime.of(14, 0))))
+        assertThat(SubScores.loadBalance(noTimetable(), at(LocalTime.of(14, 0)), COMFORT))
                 .isGreaterThan(0.5);
     }
 
@@ -422,10 +423,10 @@ class SubScoresTest {
     void aDayBeyondComfortIsHeldAtNothingRatherThanGoingNegative() {
         AvailabilitySnapshot overloaded = oneDay(busy(LocalTime.of(8, 0), LocalTime.of(18, 0)), 30);
 
-        assertThat(SubScores.loadBalance(overloaded, at(LocalTime.of(18, 30))))
+        assertThat(SubScores.loadBalance(overloaded, at(LocalTime.of(18, 30)), COMFORT))
                 .isCloseTo(0.0, within(PRECISELY));
         assertThat(SubScores.loadBalance(oneDay(busy(LocalTime.of(8, 0), LocalTime.of(9, 0)), 30),
-                at(LocalTime.of(18, 30)))).isGreaterThan(0.5);
+                at(LocalTime.of(18, 30)), COMFORT)).isGreaterThan(0.5);
     }
 
     @Test
@@ -439,7 +440,7 @@ class SubScoresTest {
         sizes.put(crowd, 200);
         sizes.put(few, 20);
 
-        double weighted = SubScores.loadBalance(groups(taken, sizes), at(LocalTime.of(14, 0)));
+        double weighted = SubScores.loadBalance(groups(taken, sizes), at(LocalTime.of(14, 0)), COMFORT);
 
         assertThat(weighted).isCloseTo((200 * 0.75 + 20 * 0.0) / 220, within(PRECISELY));
         assertThat(weighted).isNotCloseTo(0.75 / 2, within(0.01));
@@ -451,7 +452,7 @@ class SubScoresTest {
         for (int slots = 1; slots <= 41; slots += 4) {
             AvailabilitySnapshot snapshot = oneDay(
                     SlotGrid.run(SlotGrid.slotOf(LocalTime.of(8, 0)), slots), 30);
-            double score = SubScores.loadBalance(snapshot, at(LocalTime.of(19, 0)));
+            double score = SubScores.loadBalance(snapshot, at(LocalTime.of(19, 0)), COMFORT);
             assertThat(score).as("%d slots taken", slots).isBetween(0.0, 1.0);
             seen.add(score);
         }
