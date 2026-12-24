@@ -14,6 +14,9 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
     List<NotificationDelivery> findByNotificationIdInAndChannelAndStatus(
             Collection<UUID> notificationIds, DeliveryChannel channel, DeliveryStatus status);
 
+    List<NotificationDelivery> findByNotificationIdInAndChannel(
+            Collection<UUID> notificationIds, DeliveryChannel channel);
+
     List<NotificationDelivery> findByChannelAndStatusAndNextAttemptAtLessThanEqual(
             DeliveryChannel channel, DeliveryStatus status, Instant due);
 }

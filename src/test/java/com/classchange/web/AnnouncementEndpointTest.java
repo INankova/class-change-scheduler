@@ -41,6 +41,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -92,7 +94,8 @@ class AnnouncementEndpointTest extends AbstractIntegrationTest {
     void emptyTheSchema() {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
         jdbc.execute("""
-                TRUNCATE change_announcement, class_session, class_series_group,
+                TRUNCATE suppressed_address, notification_delivery, notification,
+                         change_announcement, class_session, class_series_group,
                          class_series_feature, class_series, course, room_booking, room_feature,
                          room, building_travel, building, academic_calendar, term,
                          group_membership, student, student_group, instructor
@@ -119,6 +122,40 @@ class AnnouncementEndpointTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.affectedStudentCount").value(3))
                 .andExpect(jsonPath("$.notifiedAt").value("2026-03-02T09:00:00Z"))
                 .andExpect(jsonPath("$.undoDeadline").value("2026-03-02T09:00:10Z"));
+    }
+
+    @Test
+    void theAnnouncingInstructorSeesWhoWasToldAndWhoHasNotRead() throws Exception {
+        String announcementId = announce(aSessionWith(2));
+
+        mvc.perform(get("/api/announcements/{id}/delivery", announcementId)
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notifiedAt").value("2026-03-02T09:00:00Z"))
+                .andExpect(jsonPath("$.notified").value(2))
+                .andExpect(jsonPath("$.read").value(0))
+                .andExpect(jsonPath("$.acknowledged").value(0))
+                .andExpect(jsonPath("$.emailFailed").value(0))
+                .andExpect(jsonPath("$.emailNotSent").value(0))
+                .andExpect(jsonPath("$.unread.length()").value(2))
+                .andExpect(jsonPath("$.unread[0].email").value("s1@example.edu"));
+    }
+
+    @Test
+    void anotherInstructorCannotTellTheAnnouncementFromOneThatDoesNotExist() throws Exception {
+        String announcementId = announce(aSessionWith(2));
+
+        String somebodyElses = mvc.perform(get("/api/announcements/{id}/delivery", announcementId)
+                        .header("X-Instructor-Id", UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+        String neverExisted = mvc.perform(get("/api/announcements/{id}/delivery",
+                        UUID.randomUUID()).header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(somebodyElses.replace(announcementId, "<id>"))
+                .isEqualTo(neverExisted.replaceAll("[0-9a-f-]{36}", "<id>"));
     }
 
     @Test
@@ -191,6 +228,20 @@ class AnnouncementEndpointTest extends AbstractIntegrationTest {
                   "message": "Sorry about this", "requestMakeup": false,
                   "overrideShortNotice": false }
                 """.formatted(sessionId);
+    }
+
+    private String announce(UUID session) throws Exception {
+        String body = mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"CANCELLATION","sessionId":"%s","reason":"Illness",
+                                 "message":"Sorry about this","requestMakeup":false,
+                                 "overrideShortNotice":false}
+                                """.formatted(session)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.read(body, "$.id");
     }
 
     private UUID aSessionWith(int studentCount) {

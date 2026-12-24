@@ -91,6 +91,12 @@ public class AnnouncementService {
         return saved;
     }
 
+    @Transactional(readOnly = true)
+    public ChangeAnnouncement mine(UUID announcementId, UUID instructorId) {
+        return announcements.findByIdAndActorInstructorId(announcementId, instructorId)
+                .orElseThrow(() -> new UnknownAnnouncementException(announcementId));
+    }
+
     @Transactional
     public void withdraw(UUID announcementId, UUID instructorId) {
         ChangeAnnouncement announcement = announcements
