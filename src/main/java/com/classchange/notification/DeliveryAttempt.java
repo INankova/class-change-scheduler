@@ -2,6 +2,7 @@ package com.classchange.notification;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -26,20 +27,22 @@ public class DeliveryAttempt {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void of(UUID deliveryId) {
-        NotificationDelivery delivery = deliveries.findById(deliveryId).orElse(null);
-        if (delivery == null || delivery.getStatus() != DeliveryStatus.PENDING) {
+    public void of(List<UUID> deliveryIds) {
+        List<NotificationDelivery> waiting = deliveries.findAllById(deliveryIds).stream()
+                .filter(delivery -> delivery.getStatus() == DeliveryStatus.PENDING)
+                .toList();
+        if (waiting.isEmpty()) {
             return;
         }
         Instant now = clock.instant();
         try {
-            sender.send(delivery.getNotificationId());
-            delivery.sent(now);
+            sender.send(waiting.stream().map(NotificationDelivery::getNotificationId).toList());
+            waiting.forEach(delivery -> delivery.sent(now));
         } catch (RuntimeException e) {
-            delivery.attemptFailed(now);
-            log.warn("email for notification {} did not go out: {}", delivery.getNotificationId(),
+            waiting.forEach(delivery -> delivery.attemptFailed(now));
+            log.warn("email covering {} notice(s) did not go out: {}", waiting.size(),
                     e.getMessage());
         }
-        deliveries.saveAndFlush(delivery);
+        deliveries.saveAllAndFlush(waiting);
     }
 }

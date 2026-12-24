@@ -62,16 +62,20 @@ class EmailOutboxTest extends AbstractIntegrationTest {
     static class RecordingTransport {
 
         static final List<UUID> sent = new ArrayList<>();
+        static final List<List<UUID>> batches = new ArrayList<>();
         static boolean refuse;
+        static int refuseCall = -1;
+        static int calls;
 
         @Bean
         @Primary
         EmailSender recordingEmailSender() {
-            return notificationId -> {
-                if (refuse) {
+            return notificationIds -> {
+                if (refuse || calls++ == refuseCall) {
                     throw new IllegalStateException("the transport is down");
                 }
-                sent.add(notificationId);
+                batches.add(List.copyOf(notificationIds));
+                sent.addAll(notificationIds);
             };
         }
     }
@@ -119,11 +123,15 @@ class EmailOutboxTest extends AbstractIntegrationTest {
     private GroupMembershipRepository memberships;
 
     private final UUID instructor = UUID.randomUUID();
+    private UUID series;
 
     @BeforeEach
     @AfterEach
     void emptyTheSchema() {
         RecordingTransport.sent.clear();
+        RecordingTransport.batches.clear();
+        RecordingTransport.refuseCall = -1;
+        RecordingTransport.calls = 0;
         RecordingTransport.refuse = false;
         jdbc.execute("""
                 TRUNCATE notification_delivery, notification, change_announcement, class_session,
@@ -133,6 +141,44 @@ class EmailOutboxTest extends AbstractIntegrationTest {
                          instructor
                 RESTART IDENTITY CASCADE
                 """);
+    }
+
+    @Test
+    void twoChangesToTheSameStudentBecomeOneEmailRatherThanTwo() {
+        announce();
+        announceAnother();
+
+        testClock.advance(PAST_THE_WINDOW);
+        outbox.dispatchWhatIsDue();
+
+        assertThat(RecordingTransport.sent).hasSize(6);
+        assertThat(RecordingTransport.batches).hasSize(3)
+                .allSatisfy(batch -> assertThat(batch).hasSize(2));
+    }
+
+    @Test
+    void noEmailEverCarriesTwoPeoplesNotices() {
+        announce();
+        announceAnother();
+
+        testClock.advance(PAST_THE_WINDOW);
+        outbox.dispatchWhatIsDue();
+
+        assertThat(RecordingTransport.batches).isNotEmpty().allSatisfy(batch ->
+                assertThat(recipientsOf(batch)).hasSize(1));
+    }
+
+    @Test
+    void aTransportThatRefusesOneRecipientStillServesTheOthers() {
+        announce();
+        announceAnother();
+        testClock.advance(PAST_THE_WINDOW);
+
+        RecordingTransport.refuseCall = 0;
+        outbox.dispatchWhatIsDue();
+
+        assertThat(sentEmails()).isEqualTo(4);
+        assertThat(pendingEmails()).isEqualTo(2);
     }
 
     @Test
@@ -221,6 +267,12 @@ class EmailOutboxTest extends AbstractIntegrationTest {
         assertThat(sentEmails()).isEqualTo(3);
     }
 
+    private Set<UUID> recipientsOf(List<UUID> notificationIds) {
+        return notices.findAllById(notificationIds).stream()
+                .map(Notification::recipient)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
     private int pendingEmails() {
         return jdbc.queryForObject("""
                 SELECT count(*) FROM notification_delivery
@@ -240,6 +292,18 @@ class EmailOutboxTest extends AbstractIntegrationTest {
                 instructor, "Illness", "Sorry about this", false, false));
     }
 
+    private UUID aMeetingOfTheSeries(Instant at) {
+        ZonedDateTime start = at.atZone(SOFIA);
+        return sessions.saveAndFlush(new ClassSession(series, instructor, start,
+                start.plusMinutes(90), null, SessionStatus.SCHEDULED)).getId();
+    }
+
+    private ChangeAnnouncement announceAnother() {
+        return announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION,
+                aMeetingOfTheSeries(WELL_AHEAD.plus(Duration.ofDays(7))), instructor,
+                "Illness", "Sorry about this", false, false));
+    }
+
     private UUID aSessionWith(int studentCount) {
         UUID termId = terms.saveAndFlush(new Term("Spring 2026", SOFIA, TERM_START,
                 LocalDate.of(2026, 6, 5))).getId();
@@ -257,8 +321,7 @@ class EmailOutboxTest extends AbstractIntegrationTest {
                 DayOfWeek.TUESDAY, LocalTime.of(10, 0), Duration.ofMinutes(90), roomId,
                 new LinkedHashSet<>(Set.of(group.getId())), Set.of())).getId();
 
-        ZonedDateTime start = WELL_AHEAD.atZone(SOFIA);
-        return sessions.saveAndFlush(new ClassSession(seriesId, instructor, start,
-                start.plusMinutes(90), null, SessionStatus.SCHEDULED)).getId();
+        series = seriesId;
+        return aMeetingOfTheSeries(WELL_AHEAD);
     }
 }

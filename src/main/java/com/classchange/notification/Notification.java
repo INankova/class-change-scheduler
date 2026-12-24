@@ -79,6 +79,10 @@ public class Notification {
         return announcementId;
     }
 
+    UUID recipient() {
+        return recipientStudentId != null ? recipientStudentId : recipientInstructorId;
+    }
+
     public UUID getRecipientStudentId() {
         return recipientStudentId;
     }

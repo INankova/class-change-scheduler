@@ -110,6 +110,8 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
     private GroupMembershipRepository memberships;
 
     private UUID instructor;
+    private UUID series;
+    private UUID room;
 
     @BeforeEach
     @AfterEach
@@ -134,6 +136,29 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
                 "teacher@example.edu");
         assertThat(arrived[0].getSubject())
                 .isEqualTo("Cancelled: Databases — Tue 14 Apr, 10:00");
+    }
+
+    @Test
+    void oneEmailCarriesACalendarFileForEachChangeInIt() throws Exception {
+        UUID first = aSessionWith(1);
+        UUID second = aMeetingOfTheSeries(WELL_AHEAD.plus(Duration.ofDays(7)));
+        announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION, first, instructor,
+                "Illness", null, false, false));
+        announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION, second, instructor,
+                "Illness", null, false, false));
+
+        testClock.advance(PAST_THE_WINDOW);
+        outbox.dispatchWhatIsDue();
+
+        MimeMessage[] arrived = MAIL.getReceivedMessages();
+        assertThat(arrived).hasSize(2);
+        Map<String, String> parts = new LinkedHashMap<>();
+        collectLeaves(arrived[0], parts);
+
+        assertThat(parts.keySet()).filteredOn(type -> type.startsWith("text/calendar")).hasSize(2);
+        assertThat(arrived[0].getSubject()).isEqualTo("2 changes to your classes");
+        assertThat(parts.values()).anySatisfy(body -> assertThat(body).contains("UID:" + first));
+        assertThat(parts.values()).anySatisfy(body -> assertThat(body).contains("UID:" + second));
     }
 
     @Test
@@ -304,6 +329,14 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
         return addresses;
     }
 
+    private UUID aMeetingOfTheSeries(Instant at) {
+        ZonedDateTime start = at.atZone(SOFIA);
+        UUID bookingId = bookings.saveAndFlush(new RoomBooking(room, start.toInstant(),
+                start.plusMinutes(90).toInstant())).getId();
+        return sessions.saveAndFlush(new ClassSession(series, instructor, start,
+                start.plusMinutes(90), bookingId, SessionStatus.SCHEDULED)).getId();
+    }
+
     private UUID aSessionWith(int studentCount) {
         instructor = instructors.saveAndFlush(new Instructor("teacher@example.edu", 6)).getId();
         UUID termId = terms.saveAndFlush(new Term("Spring 2026", SOFIA, TERM_START,
@@ -322,10 +355,8 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
                 DayOfWeek.TUESDAY, LocalTime.of(10, 0), Duration.ofMinutes(90), roomId,
                 new LinkedHashSet<>(Set.of(group.getId())), Set.of())).getId();
 
-        ZonedDateTime start = WELL_AHEAD.atZone(SOFIA);
-        UUID bookingId = bookings.saveAndFlush(new RoomBooking(roomId, start.toInstant(),
-                start.plusMinutes(90).toInstant())).getId();
-        return sessions.saveAndFlush(new ClassSession(seriesId, instructor, start,
-                start.plusMinutes(90), bookingId, SessionStatus.SCHEDULED)).getId();
+        series = seriesId;
+        room = roomId;
+        return aMeetingOfTheSeries(WELL_AHEAD);
     }
 }

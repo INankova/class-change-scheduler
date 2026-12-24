@@ -1,8 +1,9 @@
 package com.classchange.notification;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface EmailSender {
 
-    void send(UUID notificationId);
+    void send(List<UUID> notificationIds);
 }

@@ -1,5 +1,7 @@
 package com.classchange.notification;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,6 +11,46 @@ class NoticeMailTest {
     private static final NoticePayload FACTS = new NoticePayload("s1", 1, "DB101", "Databases",
             "2026-01-13", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness",
             "Sorry about this <script>alert(1)</script>", null);
+
+    private static NoticePayload other() {
+        return new NoticePayload("s2", 1, "ALG201", "Algorithms", "2026-01-15", "14:00", "15:30",
+                "Europe/Sofia", "A-110", "Room flooded", null, null);
+    }
+
+    @Test
+    void aDigestCountsTheChangesBecauseNoSubjectHoldsFiveOfThem() {
+        NoticeMail mail = NoticeMail.of(List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
+                new Noticed(NotificationKind.CANCELLATION, other())));
+
+        assertThat(mail.subject()).isEqualTo("2 changes to your classes");
+    }
+
+    @Test
+    void aDigestListsEveryChangeWithItsOwnTimeAndReason() {
+        NoticeMail mail = NoticeMail.of(List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
+                new Noticed(NotificationKind.CANCELLATION, other())));
+
+        assertThat(mail.text())
+                .contains("Databases").contains("Tue 13 Jan").contains("Illness")
+                .contains("Algorithms").contains("Thu 15 Jan").contains("Room flooded");
+        assertThat(mail.html()).contains("Databases").contains("Algorithms");
+    }
+
+    @Test
+    void theSoonestClassComesFirstWhicheverWasAnnouncedFirst() {
+        NoticeMail mail = NoticeMail.of(List.of(new Noticed(NotificationKind.CANCELLATION, other()),
+                new Noticed(NotificationKind.CANCELLATION, FACTS)));
+
+        assertThat(mail.text().indexOf("Databases")).isLessThan(mail.text().indexOf("Algorithms"));
+    }
+
+    @Test
+    void aDigestOfOneIsJustTheOrdinaryNotice() {
+        NoticeMail alone = NoticeMail.of(List.of(new Noticed(NotificationKind.CANCELLATION, FACTS)));
+
+        assertThat(alone).isEqualTo(NoticeMail.of(NotificationKind.CANCELLATION, FACTS));
+        assertThat(alone.subject()).contains("Databases").contains("Tue 13 Jan");
+    }
 
     @Test
     void aMoveSaysTheNewTimeInTheSubjectAndKeepsBothInTheBody() {

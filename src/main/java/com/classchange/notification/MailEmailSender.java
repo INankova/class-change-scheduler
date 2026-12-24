@@ -2,6 +2,9 @@ package com.classchange.notification;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 import com.classchange.identity.InstructorRepository;
@@ -38,29 +41,43 @@ class MailEmailSender implements EmailSender {
     }
 
     @Override
-    public void send(UUID notificationId) {
-        Notification notice = notices.findById(notificationId)
-                .orElseThrow(() -> new UnknownNotificationException(notificationId));
-        NoticePayload facts = json.readValue(notice.getPayload(), NoticePayload.class);
-        NoticeMail body = NoticeMail.of(notice.getKind(), facts);
+    public void send(List<UUID> notificationIds) {
+        List<Notification> found = notices.findAllById(notificationIds);
+        if (found.size() != notificationIds.size()) {
+            throw new UnknownNotificationException(notificationIds.getFirst());
+        }
+        List<Noticed> items = found.stream()
+                .map(notice -> new Noticed(notice.getKind(),
+                        json.readValue(notice.getPayload(), NoticePayload.class)))
+                .sorted(Comparator.comparing(Noticed::when))
+                .toList();
+        NoticeMail body = NoticeMail.of(items);
+        Instant stamp = clock.instant();
+
         MimeMessage message = mail.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(from);
-            helper.setTo(addressOf(notice));
+            helper.setTo(addressOf(found.getFirst()));
             helper.setSubject(body.subject());
             helper.setText(body.text(), body.html());
-            NoticeCalendar.of(notice.getKind(), facts, domainOf(from), clock.instant())
-                    .ifPresent(ics -> attach(helper, ics));
+            for (Noticed item : items) {
+                NoticeCalendar.of(item.kind(), item.facts(), domainOf(from), stamp)
+                        .ifPresent(ics -> attach(helper, nameFor(item), ics));
+            }
         } catch (jakarta.mail.MessagingException e) {
             throw new IllegalStateException("the notice could not be turned into an email", e);
         }
         mail.send(message);
     }
 
-    private static void attach(MimeMessageHelper helper, String ics) {
+    private static String nameFor(Noticed item) {
+        return item.facts().courseCode() + "-" + item.facts().localDate() + ".ics";
+    }
+
+    private static void attach(MimeMessageHelper helper, String name, String ics) {
         try {
-            helper.addAttachment("change.ics",
+            helper.addAttachment(name,
                     new ByteArrayResource(ics.getBytes(StandardCharsets.UTF_8)),
                     "text/calendar; charset=UTF-8");
         } catch (jakarta.mail.MessagingException e) {
