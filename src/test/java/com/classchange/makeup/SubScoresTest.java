@@ -320,7 +320,7 @@ class SubScoresTest {
                 Set.of(), UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
                 new long[] { open }, new long[] { open },
                 new long[] { SlotGrid.everyHalfHour() }, Map.of(), Map.of(),
-                memberships, otherBusy, Map.of(), NO_TRAVEL, List.of());
+                memberships, otherBusy, Map.of(), NO_TRAVEL, List.of(), List.of());
     }
 
     @Test
@@ -475,7 +475,8 @@ class SubScoresTest {
                 NINETY_MINUTES, 30, Set.of(), UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
                 new long[] { open, open }, new long[] { open, open },
                 new long[] { SlotGrid.everyHalfHour(), SlotGrid.everyHalfHour() },
-                free, Map.of(group, 30), Map.of(), Map.of(), Map.of(), NO_TRAVEL, List.of());
+                free, Map.of(group, 30), Map.of(), Map.of(), Map.of(), NO_TRAVEL, List.of(),
+                List.of());
     }
 
     private static Candidate at(LocalTime start) {
@@ -509,6 +510,6 @@ class SubScoresTest {
                 UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
                 new long[] { open }, new long[] { open },
                 new long[] { SlotGrid.everyHalfHour() }, free, sizes,
-                memberships, otherBusy, Map.of(), NO_TRAVEL, List.of());
+                memberships, otherBusy, Map.of(), NO_TRAVEL, List.of(), List.of());
     }
 }

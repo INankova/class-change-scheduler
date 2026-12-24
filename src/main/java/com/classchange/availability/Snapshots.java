@@ -19,6 +19,8 @@ import com.classchange.scheduling.BuildingTravelService;
 import com.classchange.scheduling.ClassSeries;
 import com.classchange.scheduling.ClassSeriesRepository;
 import com.classchange.scheduling.ClassSession;
+import com.classchange.scheduling.InstructorPreference;
+import com.classchange.scheduling.InstructorPreferenceRepository;
 import com.classchange.scheduling.ClassSessionRepository;
 import com.classchange.scheduling.Room;
 import com.classchange.scheduling.RoomBooking;
@@ -43,11 +45,12 @@ public class Snapshots {
     private final TeachingHours hours;
     private final Occupancy occupancy;
     private final BuildingTravelService travel;
+    private final InstructorPreferenceRepository preferences;
 
     Snapshots(ClassSessionRepository sessions, ClassSeriesRepository allSeries,
               TermRepository terms, RoomRepository rooms, RoomBookingRepository bookings,
               AffectedStudentsService affected, TeachingHours hours, Occupancy occupancy,
-              BuildingTravelService travel) {
+              BuildingTravelService travel, InstructorPreferenceRepository preferences) {
         this.sessions = sessions;
         this.allSeries = allSeries;
         this.terms = terms;
@@ -57,6 +60,7 @@ public class Snapshots {
         this.hours = hours;
         this.occupancy = occupancy;
         this.travel = travel;
+        this.preferences = preferences;
     }
 
     @Transactional(readOnly = true)
@@ -103,6 +107,7 @@ public class Snapshots {
         Map<UUID, List<GroupSession>> groupSessions =
                 occupancy.groupMeetings(groupIds, days, zone);
         TravelTimes travelTimes = travelTimesOf(eligible, groupSessions);
+        List<Preference> leanings = preferencesOf(session.getInstructorId(), days);
 
         List<RoomSlots> eligibleRooms = new ArrayList<>();
         for (Room candidate : eligible) {
@@ -115,7 +120,24 @@ public class Snapshots {
                 audience.distinctCount(), required, roomOf(session), session.getLocalDate(),
                 session.getLocalStartTime(), freeWithin(open.calendarOpen(), instructorBusy),
                 open.calendarOpen(), open.periodStarts(), groupFree, groupSizes,
-                elsewhere, otherGroupBusy, groupSessions, travelTimes, eligibleRooms);
+                elsewhere, otherGroupBusy, groupSessions, travelTimes, leanings, eligibleRooms);
+    }
+
+    private List<Preference> preferencesOf(UUID instructorId, List<LocalDate> days) {
+        List<InstructorPreference> declared = preferences.findByInstructorId(instructorId);
+        List<Preference> leanings = new ArrayList<>();
+        for (int day = 0; day < days.size(); day++) {
+            for (InstructorPreference window : declared) {
+                if (window.getDayOfWeek() != days.get(day).getDayOfWeek()) {
+                    continue;
+                }
+                leanings.add(new Preference(day,
+                        SlotGrid.slotOf(window.getFromLocalTime()),
+                        SlotGrid.slotOf(window.getToLocalTime()),
+                        Leaning.valueOf(window.getKind().name())));
+            }
+        }
+        return leanings;
     }
 
     private TravelTimes travelTimesOf(List<Room> eligible,
