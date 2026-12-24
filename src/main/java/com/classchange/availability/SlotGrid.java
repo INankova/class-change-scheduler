@@ -60,6 +60,23 @@ public final class SlotGrid {
         return runs & (WITHIN_THE_DAY >>> (slots - 1));
     }
 
+    public static long between(LocalTime from, LocalTime to) {
+        int first = Math.max(0, slotIndexAt(from));
+        int afterLast = Math.min(SLOTS_PER_DAY, slotIndexAt(to));
+        if (afterLast <= first) {
+            return 0L;
+        }
+        return (WITHIN_THE_DAY >>> (SLOTS_PER_DAY - (afterLast - first))) << first;
+    }
+
+    private static int slotIndexAt(LocalTime time) {
+        int minutes = (int) Duration.between(DAY_STARTS_AT, time).toMinutes();
+        if (minutes % SLOT_MINUTES != 0) {
+            throw new IllegalArgumentException(time + " is not on the grid");
+        }
+        return minutes / SLOT_MINUTES;
+    }
+
     public static long everyHalfHour() {
         long boundaries = 0L;
         for (int slot = 0; slot < SLOTS_PER_DAY; slot += 30 / SLOT_MINUTES) {

@@ -139,6 +139,41 @@ class SlotGridTest {
         assertThat(startsIn(runs & SlotGrid.everyHalfHour())).containsExactly(12, 14, 16);
     }
 
+    @Test
+    void aRangeCoversTheSlotsItStartsOnAndStopsBefore() {
+        assertThat(startsIn(SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(9, 0))))
+                .containsExactly(4, 5, 6, 7);
+    }
+
+    @Test
+    void theEndOfARangeIsExclusiveSoTwoRangesThatMeetDoNotOverlap() {
+        long morning = SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(12, 0));
+        long afternoon = SlotGrid.between(LocalTime.of(12, 0), LocalTime.of(16, 0));
+
+        assertThat(morning & afternoon).isZero();
+        assertThat(startsIn(morning | afternoon)).hasSize(32);
+    }
+
+    @Test
+    void aRangeMayEndAtTheCloseOfTheDayEvenThoughThatIsNoStart() {
+        assertThat(startsIn(SlotGrid.between(LocalTime.of(21, 0), LocalTime.of(22, 0))))
+                .containsExactly(WHOLE_DAY - 4, WHOLE_DAY - 3, WHOLE_DAY - 2, WHOLE_DAY - 1);
+    }
+
+    @Test
+    void aRangeThatEndsWhereItStartsOrEarlierCoversNothing() {
+        assertThat(SlotGrid.between(LocalTime.of(10, 0), LocalTime.of(10, 15))).isNotZero();
+        assertThat(SlotGrid.between(LocalTime.of(10, 0), LocalTime.of(10, 0))).isZero();
+        assertThat(SlotGrid.between(LocalTime.of(12, 0), LocalTime.of(10, 0))).isZero();
+    }
+
+    @Test
+    void aRangeIsClippedToTheGriddedDayRatherThanRefused() {
+        assertThat(SlotGrid.between(LocalTime.of(6, 0), LocalTime.of(8, 0)))
+                .isNotZero()
+                .isEqualTo(SlotGrid.between(LocalTime.of(7, 0), LocalTime.of(8, 0)));
+    }
+
     private static long allFree() {
         return (1L << WHOLE_DAY) - 1;
     }
