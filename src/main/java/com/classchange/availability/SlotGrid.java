@@ -1,6 +1,10 @@
 package com.classchange.availability;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.LocalTime;
 
 public final class SlotGrid {
@@ -66,6 +70,24 @@ public final class SlotGrid {
         if (afterLast <= first) {
             return 0L;
         }
+        return (WITHIN_THE_DAY >>> (SLOTS_PER_DAY - (afterLast - first))) << first;
+    }
+
+    public static long coveredOn(LocalDate day, ZoneId zone, Instant from, Instant to) {
+        ZonedDateTime opens = ZonedDateTime.of(day, DAY_STARTS_AT, zone);
+        ZonedDateTime closes = opens.plusMinutes((long) SLOTS_PER_DAY * SLOT_MINUTES);
+        Instant dayFrom = opens.toInstant();
+        Instant dayTo = closes.toInstant();
+
+        Instant start = from.isBefore(dayFrom) ? dayFrom : from;
+        Instant end = to.isAfter(dayTo) ? dayTo : to;
+        if (!start.isBefore(end)) {
+            return 0L;
+        }
+        long slotSeconds = SLOT_MINUTES * 60L;
+        int first = (int) (Duration.between(dayFrom, start).toSeconds() / slotSeconds);
+        int afterLast = (int) ((Duration.between(dayFrom, end).toSeconds() + slotSeconds - 1)
+                / slotSeconds);
         return (WITHIN_THE_DAY >>> (SLOTS_PER_DAY - (afterLast - first))) << first;
     }
 
