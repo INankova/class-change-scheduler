@@ -3,6 +3,7 @@ package com.classchange.makeup;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.classchange.availability.AvailabilitySnapshot;
@@ -10,6 +11,7 @@ import com.classchange.availability.SlotGrid;
 
 public final class SubScores {
 
+    private static final double EVERYBODY_CAN_COME = 1.0;
     private static final int MINUTES_PER_SLOT = 15;
     private static final double HALF_LIFE_IN_DAYS = 7.0;
     private static final double BEFORE_THE_ORIGINAL = 0.9;
@@ -27,6 +29,34 @@ public final class SubScores {
         long days = Math.abs(ChronoUnit.DAYS.between(original, candidate));
         double score = Math.pow(0.5, days / HALF_LIFE_IN_DAYS);
         return candidate.isBefore(original) ? score * BEFORE_THE_ORIGINAL : score;
+    }
+
+    public static double attendance(AvailabilitySnapshot snapshot, Candidate candidate) {
+        int headcount = snapshot.distinctHeadcount();
+        if (headcount == 0) {
+            return EVERYBODY_CAN_COME;
+        }
+        int day = snapshot.days().indexOf(candidate.date());
+        long during = SlotGrid.run(candidate.startSlot(),
+                SlotGrid.slotsFor(snapshot.sessionDuration()));
+
+        int keptAway = 0;
+        for (Set<UUID> elsewhere : snapshot.studentMemberships().values()) {
+            if (clashes(snapshot, elsewhere, day, during)) {
+                keptAway++;
+            }
+        }
+        return 1.0 - (double) keptAway / headcount;
+    }
+
+    private static boolean clashes(AvailabilitySnapshot snapshot, Set<UUID> groups, int day,
+                                   long during) {
+        for (UUID group : groups) {
+            if ((snapshot.otherGroupBusy().get(group)[day] & during) != 0L) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static double adjacency(AvailabilitySnapshot snapshot, Candidate candidate) {

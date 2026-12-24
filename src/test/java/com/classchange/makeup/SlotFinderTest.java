@@ -424,7 +424,7 @@ class SlotFinderTest {
             }
             return new AvailabilitySnapshot(zone, days, NINETY_MINUTES, 20, Set.of(),
                     UUID.randomUUID(), MONDAY.minusDays(7), LocalTime.of(10, 0),
-                    instructorFree, open, boundaries, groupFree, sizes, rooms);
+                    instructorFree, open, boundaries, groupFree, sizes, Map.of(), Map.of(), rooms);
         }
     }
 }

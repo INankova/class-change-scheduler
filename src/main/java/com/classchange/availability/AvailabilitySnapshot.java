@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +16,8 @@ public record AvailabilitySnapshot(ZoneId campusZone, List<LocalDate> days,
                                    LocalDate originalDate, LocalTime originalStartTime,
                                    long[] instructorFree, long[] calendarOpen, long[] periodStarts,
                                    Map<UUID, long[]> groupFree, Map<UUID, Integer> groupSizes,
+                                   Map<UUID, Set<UUID>> studentMemberships,
+                                   Map<UUID, long[]> otherGroupBusy,
                                    List<RoomSlots> eligibleRooms) {
 
     public AvailabilitySnapshot {
@@ -25,6 +28,11 @@ public record AvailabilitySnapshot(ZoneId campusZone, List<LocalDate> days,
         periodStarts = periodStarts.clone();
         groupFree = Map.copyOf(groupFree);
         groupSizes = Map.copyOf(groupSizes);
+        Map<UUID, Set<UUID>> everyoneElse = new LinkedHashMap<>();
+        studentMemberships.forEach((student, groups) ->
+                everyoneElse.put(student, Set.copyOf(groups)));
+        studentMemberships = Map.copyOf(everyoneElse);
+        otherGroupBusy = Map.copyOf(otherGroupBusy);
         eligibleRooms = List.copyOf(eligibleRooms);
     }
 }

@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import com.classchange.scheduling.AffectedAudience;
 import com.classchange.scheduling.AffectedGroup;
+import com.classchange.scheduling.AffectedStudent;
 import com.classchange.scheduling.AffectedStudentsService;
 import com.classchange.scheduling.ClassSeries;
 import com.classchange.scheduling.ClassSeriesRepository;
@@ -88,6 +89,13 @@ public class Snapshots {
         Map<UUID, long[]> groupFree = new LinkedHashMap<>();
         groupBusy.forEach((id, busy) -> groupFree.put(id, freeWithin(open.calendarOpen(), busy)));
 
+        Map<UUID, Set<UUID>> elsewhere = affected.secondaryGroupsOf(
+                audience.students().stream().map(AffectedStudent::studentId).toList(),
+                groupIds, days.getFirst(), days.getLast());
+        Set<UUID> otherGroupIds = new LinkedHashSet<>();
+        elsewhere.values().forEach(otherGroupIds::addAll);
+        Map<UUID, long[]> otherGroupBusy = occupancy.groupsBusy(otherGroupIds, days, zone);
+
         List<RoomSlots> eligibleRooms = new ArrayList<>();
         for (Room candidate : eligible) {
             eligibleRooms.add(new RoomSlots(candidate.getId(), candidate.getBuildingId(),
@@ -98,7 +106,8 @@ public class Snapshots {
         return new AvailabilitySnapshot(zone, days, series.getDuration(),
                 audience.distinctCount(), required, roomOf(session), session.getLocalDate(),
                 session.getLocalStartTime(), freeWithin(open.calendarOpen(), instructorBusy),
-                open.calendarOpen(), open.periodStarts(), groupFree, groupSizes, eligibleRooms);
+                open.calendarOpen(), open.periodStarts(), groupFree, groupSizes,
+                elsewhere, otherGroupBusy, eligibleRooms);
     }
 
     private UUID roomOf(ClassSession session) {

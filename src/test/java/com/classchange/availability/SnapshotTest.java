@@ -279,6 +279,91 @@ class SnapshotTest extends AbstractIntegrationTest {
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
+    @Test
+    void theOtherGroupsAnAffectedStudentBelongsToComeThrough() {
+        Student student = students.findAll().getFirst();
+        UUID elsewhere = alsoEnrolled(student, "CS-9A", MONDAY.plusDays(1), LocalTime.of(14, 0));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.studentMemberships())
+                .containsEntry(student.getId(), Set.of(elsewhere));
+        assertThat(snapshot.otherGroupBusy()).containsKey(elsewhere);
+    }
+
+    @Test
+    void theGroupBeingMovedIsNeverOneOfTheOtherGroups() {
+        Student student = students.findAll().getFirst();
+        alsoEnrolled(student, "CS-9B", MONDAY.plusDays(1), LocalTime.of(14, 0));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.studentMemberships().values())
+                .isNotEmpty()
+                .allSatisfy(elsewhere -> assertThat(elsewhere).doesNotContain(group));
+        assertThat(snapshot.otherGroupBusy()).doesNotContainKey(group);
+    }
+
+    @Test
+    void theOtherGroupsOwnTimetableComesThroughAsTimeTaken() {
+        Student student = students.findAll().getFirst();
+        UUID elsewhere = alsoEnrolled(student, "CS-9C", MONDAY.plusDays(1), LocalTime.of(14, 0));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        long onTuesday = snapshot.otherGroupBusy().get(elsewhere)[1];
+        assertThat(onTuesday)
+                .isEqualTo(SlotGrid.between(LocalTime.of(14, 0), LocalTime.of(15, 0)));
+        assertThat(snapshot.otherGroupBusy().get(elsewhere)[0]).isZero();
+    }
+
+    @Test
+    void aMembershipThatRanOutBeforeTheWindowIsNotCarried() {
+        Student student = students.findAll().getFirst();
+        UUID elsewhere = alsoEnrolled(student, "CS-9D", MONDAY.plusDays(1), LocalTime.of(14, 0));
+        jdbc.update("UPDATE group_membership SET valid_from = ?, valid_to = ? WHERE group_id = ?",
+                MONDAY.minusDays(30), MONDAY.minusDays(1), elsewhere);
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.studentMemberships()).doesNotContainKey(student.getId());
+        assertThat(snapshot.otherGroupBusy()).doesNotContainKey(elsewhere);
+    }
+
+    @Test
+    void whatTheSnapshotHandsOutAboutOtherGroupsCannotBeChanged() {
+        Student student = students.findAll().getFirst();
+        alsoEnrolled(student, "CS-9E", MONDAY.plusDays(1), LocalTime.of(14, 0));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThatThrownBy(() -> snapshot.studentMemberships().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> snapshot.studentMemberships().values().iterator().next()
+                .add(UUID.randomUUID()))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> snapshot.otherGroupBusy().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    private UUID alsoEnrolled(Student student, String code, LocalDate day, LocalTime time) {
+        StudentGroup other = groups.saveAndFlush(new StudentGroup(code, termId, 10));
+        memberships.saveAndFlush(new GroupMembership(student, other, MONDAY, null));
+        UUID elsewhereRoom = rooms.saveAndFlush(new Room(code + "-R",
+                buildings.saveAndFlush(new Building("SOUTH-" + code)).getId(), 40, Set.of()))
+                .getId();
+        UUID courseId = courses.saveAndFlush(new Course(code + "-C", "Elsewhere")).getId();
+        UUID elsewhereSeries = allSeries.saveAndFlush(new ClassSeries(courseId, UUID.randomUUID(),
+                termId, day.getDayOfWeek(), time, Duration.ofMinutes(60), elsewhereRoom,
+                new LinkedHashSet<>(Set.of(other.getId())), Set.of())).getId();
+        ZonedDateTime starts = ZonedDateTime.of(day, time, SOFIA);
+        UUID booking = bookings.saveAndFlush(new RoomBooking(elsewhereRoom, starts.toInstant(),
+                starts.plusMinutes(60).toInstant())).getId();
+        sessions.saveAndFlush(new ClassSession(elsewhereSeries, UUID.randomUUID(), starts,
+                starts.plusMinutes(60), booking, SessionStatus.SCHEDULED));
+        return other.getId();
+    }
+
     private UUID aMeetingAt(LocalDate day, LocalTime time, SessionStatus status) {
         ZonedDateTime start = ZonedDateTime.of(day, time, SOFIA);
         UUID bookingId = bookings.saveAndFlush(new RoomBooking(room, start.toInstant(),

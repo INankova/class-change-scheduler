@@ -190,6 +190,137 @@ class SubScoresTest {
         assertThat(seen).containsExactlyInAnyOrder(1.0, 0.8, 0.5);
     }
 
+    @Test
+    void withNobodyDoubleBookedTheWholeCohortCanCome() {
+        AvailabilitySnapshot snapshot = cohort(40, Map.of(), Map.of());
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(1.0, within(PRECISELY));
+    }
+
+    @Test
+    void aStudentWhoseOtherGroupMeetsThenIsCountedOut() {
+        UUID clashing = UUID.randomUUID();
+        AvailabilitySnapshot snapshot = cohort(4,
+                Map.of(UUID.randomUUID(), Set.of(clashing)),
+                Map.of(clashing, busy(LocalTime.of(11, 0), LocalTime.of(12, 0))));
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(0.75, within(PRECISELY));
+    }
+
+    @Test
+    void aStudentIsCountedOnceHoweverManyOfTheirGroupsClash() {
+        UUID one = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        Map<UUID, Long> clashes = new LinkedHashMap<>();
+        clashes.put(one, busy(LocalTime.of(11, 0), LocalTime.of(12, 0)));
+        clashes.put(other, busy(LocalTime.of(10, 15), LocalTime.of(10, 45)));
+        AvailabilitySnapshot snapshot = cohort(4,
+                Map.of(UUID.randomUUID(), Set.of(one, other)), clashes);
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(0.75, within(PRECISELY));
+    }
+
+    @Test
+    void anotherGroupMeetingElsewhereInTheDayCostsNothing() {
+        UUID elsewhere = UUID.randomUUID();
+        AvailabilitySnapshot snapshot = cohort(4,
+                Map.of(UUID.randomUUID(), Set.of(elsewhere)),
+                Map.of(elsewhere, busy(LocalTime.of(15, 0), LocalTime.of(16, 0))));
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(1.0, within(PRECISELY));
+    }
+
+    @Test
+    void aClashThatOnlyCatchesTheTailOfTheSessionStillCountsOut() {
+        UUID late = UUID.randomUUID();
+        AvailabilitySnapshot snapshot = cohort(4,
+                Map.of(UUID.randomUUID(), Set.of(late)),
+                Map.of(late, busy(LocalTime.of(11, 15), LocalTime.of(12, 0))));
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(0.75, within(PRECISELY));
+    }
+
+    @Test
+    void aClassEndingExactlyWhenTheMakeUpStartsIsNoClash() {
+        UUID before = UUID.randomUUID();
+        AvailabilitySnapshot snapshot = cohort(4,
+                Map.of(UUID.randomUUID(), Set.of(before)),
+                Map.of(before, busy(LocalTime.of(8, 0), LocalTime.of(10, 0))));
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(1.0, within(PRECISELY));
+    }
+
+    @Test
+    void whenEverybodyIsDoubleBookedNobodyCanCome() {
+        UUID clashing = UUID.randomUUID();
+        Map<UUID, Set<UUID>> everyone = new LinkedHashMap<>();
+        for (int student = 0; student < 4; student++) {
+            everyone.put(UUID.randomUUID(), Set.of(clashing));
+        }
+        AvailabilitySnapshot snapshot = cohort(4, everyone,
+                Map.of(clashing, busy(LocalTime.of(10, 0), LocalTime.of(11, 0))));
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(0.0, within(PRECISELY));
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(14, 0))))
+                .isCloseTo(1.0, within(PRECISELY));
+    }
+
+    @Test
+    void theShareIsOutOfTheWholeCohortNotJustThoseWithOtherGroups() {
+        UUID clashing = UUID.randomUUID();
+        AvailabilitySnapshot snapshot = cohort(100,
+                Map.of(UUID.randomUUID(), Set.of(clashing)),
+                Map.of(clashing, busy(LocalTime.of(10, 0), LocalTime.of(11, 0))));
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(0.99, within(PRECISELY));
+    }
+
+    @Test
+    void aSessionNobodyIsEnrolledInIsNotADivisionByZero() {
+        AvailabilitySnapshot snapshot = cohort(0, Map.of(), Map.of());
+
+        assertThat(SubScores.attendance(snapshot, at(LocalTime.of(10, 0))))
+                .isCloseTo(1.0, within(PRECISELY));
+    }
+
+    @Test
+    void attendanceNeverLeavesTheUnitRangeAndTellsTheSlotsApart() {
+        UUID clashing = UUID.randomUUID();
+        AvailabilitySnapshot snapshot = cohort(4,
+                Map.of(UUID.randomUUID(), Set.of(clashing)),
+                Map.of(clashing, busy(LocalTime.of(10, 0), LocalTime.of(11, 0))));
+        Set<Double> seen = new LinkedHashSet<>();
+        for (int slot = SlotGrid.slotOf(LocalTime.of(8, 0));
+                slot <= SlotGrid.slotOf(LocalTime.of(18, 0)); slot++) {
+            double score = SubScores.attendance(snapshot,
+                    new Candidate(THE_DAY, slot, UUID.randomUUID()));
+            assertThat(score).as("slot %d", slot).isBetween(0.0, 1.0);
+            seen.add(score);
+        }
+
+        assertThat(seen).containsExactlyInAnyOrder(1.0, 0.75);
+    }
+
+    private static AvailabilitySnapshot cohort(int headcount, Map<UUID, Set<UUID>> memberships,
+                                               Map<UUID, Long> otherBusyPerGroup) {
+        long open = SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(20, 0));
+        Map<UUID, long[]> otherBusy = new LinkedHashMap<>();
+        otherBusyPerGroup.forEach((id, busy) -> otherBusy.put(id, new long[] { busy }));
+        return new AvailabilitySnapshot(SOFIA, List.of(THE_DAY), NINETY_MINUTES, headcount,
+                Set.of(), UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
+                new long[] { open }, new long[] { open },
+                new long[] { SlotGrid.everyHalfHour() }, Map.of(), Map.of(),
+                memberships, otherBusy, List.of());
+    }
+
     private static Candidate at(LocalTime start) {
         return new Candidate(THE_DAY, SlotGrid.slotOf(start), UUID.randomUUID());
     }
@@ -205,12 +336,22 @@ class SubScoresTest {
 
     private static AvailabilitySnapshot groups(Map<UUID, Long> busyPerGroup,
                                                Map<UUID, Integer> sizes) {
+        return groups(busyPerGroup, sizes, Map.of(), Map.of());
+    }
+
+    private static AvailabilitySnapshot groups(Map<UUID, Long> busyPerGroup,
+                                               Map<UUID, Integer> sizes,
+                                               Map<UUID, Set<UUID>> memberships,
+                                               Map<UUID, Long> otherBusyPerGroup) {
+        Map<UUID, long[]> otherBusy = new LinkedHashMap<>();
+        otherBusyPerGroup.forEach((id, busy) -> otherBusy.put(id, new long[] { busy }));
         long open = SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(20, 0));
         Map<UUID, long[]> free = new LinkedHashMap<>();
         busyPerGroup.forEach((id, busy) -> free.put(id, new long[] { open & ~busy }));
         return new AvailabilitySnapshot(SOFIA, List.of(THE_DAY), NINETY_MINUTES, 30, Set.of(),
                 UUID.randomUUID(), ORIGINAL, LocalTime.of(10, 0),
                 new long[] { open }, new long[] { open },
-                new long[] { SlotGrid.everyHalfHour() }, free, sizes, List.of());
+                new long[] { SlotGrid.everyHalfHour() }, free, sizes,
+                memberships, otherBusy, List.of());
     }
 }

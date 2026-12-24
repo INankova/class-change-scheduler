@@ -24,4 +24,18 @@ public interface GroupMembershipRepository extends JpaRepository<GroupMembership
             """)
     List<GroupMember> findMembersOfGroupsOn(@Param("groupIds") Collection<UUID> groupIds,
                                            @Param("on") LocalDate on);
+
+    @Query("""
+            SELECT DISTINCT new com.classchange.identity.SecondaryMembership(
+                m.student.id, m.group.id)
+            FROM GroupMembership m
+            WHERE m.student.id IN :studentIds
+              AND m.group.id NOT IN :exceptGroups
+              AND m.validFrom <= :to
+              AND (m.validTo IS NULL OR m.validTo >= :from)
+            """)
+    List<SecondaryMembership> findOtherGroupsOf(@Param("studentIds") Collection<UUID> studentIds,
+                                                @Param("exceptGroups") Collection<UUID> exceptGroups,
+                                                @Param("from") LocalDate from,
+                                                @Param("to") LocalDate to);
 }

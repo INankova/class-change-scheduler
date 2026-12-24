@@ -99,6 +99,17 @@ public final class SlotGrid {
         return minutes / SLOT_MINUTES;
     }
 
+    public static long run(int start, int slots) {
+        if (slots < 1) {
+            throw new IllegalArgumentException("a run of " + slots + " slots is not a run");
+        }
+        if (start < 0 || start + slots > SLOTS_PER_DAY) {
+            throw new IllegalArgumentException(
+                    "a run of " + slots + " slots from " + start + " leaves the teaching day");
+        }
+        return (WITHIN_THE_DAY >>> (SLOTS_PER_DAY - slots)) << start;
+    }
+
     public static long wholeDay() {
         return WITHIN_THE_DAY;
     }
