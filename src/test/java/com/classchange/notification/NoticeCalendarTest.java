@@ -15,7 +15,7 @@ class NoticeCalendarTest {
 
     private static NoticePayload facts(int revision, String zone) {
         return new NoticePayload(SESSION, revision, "DB101", "Databases", "2026-04-14", "10:00",
-                "11:30", zone, "N-101", "Illness", "Sorry about this", null);
+                "11:30", zone, "N-101", "Illness", "Sorry about this", null, false);
     }
 
     private static String icsFor(NotificationKind kind, int revision) {
@@ -94,7 +94,7 @@ class NoticeCalendarTest {
     void aMoveCarriesTheNewTimeUnderTheSameUidSoTheEntryIsMovedNotDuplicated() {
         NoticePayload moved = new NoticePayload(SESSION, 2, "DB101", "Databases", "2026-04-14",
                 "10:00", "11:30", "Europe/Sofia", "N-101", "Room flooded", null,
-                new NewTime("2026-04-16", "14:00", "15:30", "A-110"));
+                new NewTime("2026-04-16", "14:00", "15:30", "A-110"), false);
 
         String ics = NoticeCalendar.of(NotificationKind.RESCHEDULE, moved, DOMAIN, STAMP)
                 .orElseThrow();
@@ -113,7 +113,7 @@ class NoticeCalendarTest {
     void aLineTooLongForTheFormatIsFoldedRatherThanTruncated() {
         NoticePayload wordy = new NoticePayload(SESSION, 1, "DB101",
                 "Databases and the Theory of Relational Algebra for Second Year Students",
-                "2026-04-14", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness", null, null);
+                "2026-04-14", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness", null, null, false);
 
         Optional<String> ics = NoticeCalendar.of(NotificationKind.CANCELLATION, wordy, DOMAIN,
                 STAMP);

@@ -1,5 +1,6 @@
 package com.classchange.announcement;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,4 +13,7 @@ public interface ChangeAnnouncementRepository extends JpaRepository<ChangeAnnoun
 
     Optional<ChangeAnnouncement> findByIdAndActorInstructorId(UUID announcementId,
                                                              UUID actorInstructorId);
+
+    List<ChangeAnnouncement> findByStatusAndMakeupHoldUntilLessThanEqualOrderByCreatedAt(
+            AnnouncementStatus status, Instant deadline);
 }

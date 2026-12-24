@@ -23,8 +23,10 @@ import com.classchange.scheduling.RoomRepository;
 import com.classchange.scheduling.ScheduledHour;
 import com.classchange.scheduling.SessionStatus;
 import com.classchange.scheduling.UnknownSessionException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -32,6 +34,7 @@ public class AnnouncementService {
 
     private static final Duration SHORT_NOTICE = Duration.ofHours(24);
     private static final Duration UNDO_WINDOW = Duration.ofSeconds(10);
+    private final Duration makeupHold;
     private static final Set<SessionStatus> A_LIVE_MAKEUP =
             Set.of(SessionStatus.SCHEDULED, SessionStatus.MAKEUP);
 
@@ -44,7 +47,9 @@ public class AnnouncementService {
 
     AnnouncementService(AffectedStudentsService affected, ClassSessionRepository sessions,
                         ChangeAnnouncementRepository announcements,
-                        ApplicationEventPublisher events, RoomRepository rooms, Clock clock) {
+                        ApplicationEventPublisher events, RoomRepository rooms, Clock clock,
+                        @Value("${classchange.notification.makeup-hold}") Duration makeupHold) {
+        this.makeupHold = makeupHold;
         this.affected = affected;
         this.sessions = sessions;
         this.announcements = announcements;
@@ -80,15 +85,28 @@ public class AnnouncementService {
         ChangeAnnouncement announcement =
                 new ChangeAnnouncement(change, audience.distinctCount(), now);
         if (change.requestMakeup() && !shortNotice) {
-            announcement.awaitMakeup();
+            announcement.awaitMakeup(now.plus(makeupHold));
         } else {
             announcement.notified(now, now.plus(UNDO_WINDOW));
         }
         ChangeAnnouncement saved = announcements.saveAndFlush(announcement);
         if (saved.getStatus() == AnnouncementStatus.NOTIFIED) {
-            events.publishEvent(describe(saved, audience));
+            events.publishEvent(describe(saved, audience, false));
         }
         return saved;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    void releaseHeld(UUID announcementId) {
+        ChangeAnnouncement waiting = announcements.findById(announcementId)
+                .orElseThrow(() -> new UnknownAnnouncementException(announcementId));
+        if (waiting.getStatus() != AnnouncementStatus.AWAITING_MAKEUP) {
+            return;
+        }
+        AffectedAudience audience = affected.forSession(waiting.getSessionId());
+        Instant now = clock.instant();
+        waiting.notified(now, now.plus(UNDO_WINDOW));
+        events.publishEvent(describe(announcements.saveAndFlush(waiting), audience, true));
     }
 
     @Transactional(readOnly = true)
@@ -132,7 +150,8 @@ public class AnnouncementService {
                         .orElse(hour.roomCode());
     }
 
-    private ChangeAnnounced describe(ChangeAnnouncement announcement, AffectedAudience audience) {
+    private ChangeAnnounced describe(ChangeAnnouncement announcement, AffectedAudience audience,
+                                     boolean makeupToFollow) {
         ScheduledHour hour = sessions.describe(announcement.getSessionId())
                 .orElseThrow(() -> new UnknownSessionException(announcement.getSessionId()));
         ZoneId zone = ZoneId.of(hour.zoneId());
@@ -146,7 +165,7 @@ public class AnnouncementService {
                 audience.students().stream().map(AffectedStudent::studentId).toList(), facts,
                 announcement.getUndoDeadline(),
                 announcements.findBySessionIdOrderByCreatedAt(announcement.getSessionId()).size(),
-                movedTo(announcement, hour, zone));
+                movedTo(announcement, hour, zone), makeupToFollow);
     }
 
     private static void requireItsOwnPayload(AnnounceChange change) {

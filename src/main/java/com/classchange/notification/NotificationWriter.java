@@ -147,6 +147,7 @@ class NotificationWriter {
                 announced.revision(), facts.courseCode(), facts.courseTitle(),
                 facts.localDate().toString(), facts.localStartTime().toString(),
                 facts.localEndTime().toString(), facts.zoneId(), facts.roomCode(),
-                announced.reason(), announced.instructorMessage(), moved(announced)));
+                announced.reason(), announced.instructorMessage(), moved(announced),
+                announced.makeupToFollow()));
     }
 }

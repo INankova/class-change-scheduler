@@ -45,6 +45,9 @@ public class ChangeAnnouncement {
     @Column(name = "undo_deadline")
     private Instant undoDeadline;
 
+    @Column(name = "makeup_hold_until")
+    private Instant makeupHoldUntil;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private AnnouncementStatus status;
@@ -85,8 +88,9 @@ public class ChangeAnnouncement {
         this.status = AnnouncementStatus.DRAFT;
     }
 
-    void awaitMakeup() {
+    void awaitMakeup(Instant until) {
         this.status = AnnouncementStatus.AWAITING_MAKEUP;
+        this.makeupHoldUntil = until;
     }
 
     void notified(Instant at, Instant undoUntil) {
@@ -144,6 +148,10 @@ public class ChangeAnnouncement {
 
     public Instant getUndoDeadline() {
         return undoDeadline;
+    }
+
+    public Instant getMakeupHoldUntil() {
+        return makeupHoldUntil;
     }
 
     public AnnouncementStatus getStatus() {

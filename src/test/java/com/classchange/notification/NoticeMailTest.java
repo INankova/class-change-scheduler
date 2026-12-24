@@ -12,11 +12,11 @@ class NoticeMailTest {
 
     private static final NoticePayload FACTS = new NoticePayload("s1", 1, "DB101", "Databases",
             "2026-01-13", "10:00", "11:30", "Europe/Sofia", "N-101", "Illness",
-            "Sorry about this <script>alert(1)</script>", null);
+            "Sorry about this <script>alert(1)</script>", null, false);
 
     private static NoticePayload other() {
         return new NoticePayload("s2", 1, "ALG201", "Algorithms", "2026-01-15", "14:00", "15:30",
-                "Europe/Sofia", "A-110", "Room flooded", null, null);
+                "Europe/Sofia", "A-110", "Room flooded", null, null, false);
     }
 
     @Test
@@ -58,7 +58,7 @@ class NoticeMailTest {
     void aMoveSaysTheNewTimeInTheSubjectAndKeepsBothInTheBody() {
         NoticePayload moved = new NoticePayload("s1", 2, "DB101", "Databases", "2026-01-13",
                 "09:00", "10:30", "Europe/Sofia", "N-101", "Room flooded", null,
-                new NewTime("2026-01-14", "11:00", "12:30", "A-110"));
+                new NewTime("2026-01-14", "11:00", "12:30", "A-110"), false);
 
         NoticeMail mail = NoticeMail.of(LINK, NotificationKind.RESCHEDULE, moved);
 
@@ -152,9 +152,23 @@ class NoticeMailTest {
     }
 
     @Test
+    void aHeldNoticePromisesTheMakeupInBothPartsOrInNeither() {
+        NoticePayload held = new NoticePayload("s1", 1, "DB101", "Databases", "2026-01-13",
+                "10:00", "11:30", "Europe/Sofia", "N-101", "Illness", null, null, true);
+
+        NoticeMail promised = NoticeMail.of(LINK, NotificationKind.CANCELLATION, held);
+        NoticeMail plain = NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS);
+
+        assertThat(promised.text()).contains("A make-up class will be announced separately.");
+        assertThat(promised.html()).contains("A make-up class will be announced separately.");
+        assertThat(plain.text()).doesNotContain("make-up");
+        assertThat(plain.html()).doesNotContain("make-up");
+    }
+
+    @Test
     void aNoticeWithoutARoomOrAMessageSaysNeitherRatherThanNull() {
         NoticePayload bare = new NoticePayload("s1", 1, "DB101", "Databases", "2026-01-13", "10:00",
-                "11:30", "Europe/Sofia", null, "Illness", null, null);
+                "11:30", "Europe/Sofia", null, "Illness", null, null, false);
 
         NoticeMail mail = NoticeMail.of(LINK, NotificationKind.CANCELLATION, bare);
 

@@ -114,7 +114,7 @@ record NoticeMail(String subject, String text, String html) {
         if (where != null) {
             body.append("Room:    ").append(where).append('\n');
         }
-        body.append("Reason:  ").append(facts.reason()).append('\n');
+        body.append("Reason:  ").append(facts.reason()).append('\n').append(promise(facts));
         if (hasSomethingToSay(facts.instructorMessage())) {
             body.append('\n').append("From your instructor:\n")
                     .append(facts.instructorMessage()).append('\n');
@@ -140,7 +140,7 @@ record NoticeMail(String subject, String text, String html) {
             body.append("<strong>Room:</strong> ").append(Html.escape(where)).append("<br>\n");
         }
         body.append("<strong>Reason:</strong> ").append(Html.escape(facts.reason()))
-                .append("</p>\n");
+                .append("</p>\n").append(promiseHtml(facts));
         if (hasSomethingToSay(facts.instructorMessage())) {
             body.append("<p><strong>From your instructor:</strong><br>\n")
                     .append(Html.escape(facts.instructorMessage())).append("</p>\n");
@@ -148,6 +148,18 @@ record NoticeMail(String subject, String text, String html) {
         return body.append(confirmHtml(ackLink))
                 .append("<p>You are receiving this because you are enrolled in this class.</p>\n")
                 .toString();
+    }
+
+    private static String promise(NoticePayload facts) {
+        return facts.makeupToFollow()
+                ? "A make-up class will be announced separately.\n"
+                : "";
+    }
+
+    private static String promiseHtml(NoticePayload facts) {
+        return facts.makeupToFollow()
+                ? "<p>A make-up class will be announced separately.</p>\n"
+                : "";
     }
 
     private static String confirmText(String ackLink) {
