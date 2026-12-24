@@ -24,11 +24,11 @@ public record Ranking(List<Suggestion> shown, List<Suggestion> all) {
     }
 
     public static Ranking of(AvailabilitySnapshot snapshot, List<Candidate> candidates,
-                             SuggestionPolicy policy) {
+                             SuggestionPolicy policy, Set<Relaxation> relaxations) {
         List<Suggestion> all = new ArrayList<>();
         for (Candidate candidate : candidates) {
             ScoreBreakdown score = ScoreBreakdown.of(snapshot, candidate, policy);
-            all.add(new Suggestion(candidate, score, tierOf(score, policy)));
+            all.add(new Suggestion(candidate, score, tierOf(score, policy), relaxations));
         }
         all.sort(bestFirst(snapshot));
         return new Ranking(whatToShow(all), all);
