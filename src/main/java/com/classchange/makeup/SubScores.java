@@ -80,6 +80,10 @@ public final class SubScores {
         if (headcount == 0) {
             return EVERYBODY_CAN_COME;
         }
+        return whoCanCome(snapshot, candidate) / (double) headcount;
+    }
+
+    public static int whoCanCome(AvailabilitySnapshot snapshot, Candidate candidate) {
         int day = snapshot.days().indexOf(candidate.date());
         long during = SlotGrid.run(candidate.startSlot(),
                 SlotGrid.slotsFor(snapshot.sessionDuration()));
@@ -90,7 +94,7 @@ public final class SubScores {
                 keptAway++;
             }
         }
-        return 1.0 - (double) keptAway / headcount;
+        return snapshot.distinctHeadcount() - keptAway;
     }
 
     private static boolean clashes(AvailabilitySnapshot snapshot, Set<UUID> groups, int day,

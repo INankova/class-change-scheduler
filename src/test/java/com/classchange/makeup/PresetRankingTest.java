@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Set;
 import java.util.UUID;
 
 import com.classchange.availability.AvailabilitySnapshot;
@@ -130,7 +131,7 @@ class PresetRankingTest extends AbstractIntegrationTest {
 
     private List<String> rankedOn(AvailabilitySnapshot timetable, Preset preset) {
         Ranking ranking = Ranking.of(timetable, List.copyOf(candidates().values()),
-                policies.current(preset));
+                policies.current(preset), Set.of());
         List<String> order = new ArrayList<>();
         ranking.all().forEach(offer -> order.add(labelOf(offer.candidate())
                 + " " + offer.tier() + String.format(" %.4f", offer.score().total())));

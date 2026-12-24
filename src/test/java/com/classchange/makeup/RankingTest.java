@@ -37,7 +37,7 @@ class RankingTest {
         List<Candidate> candidates = List.of(
                 on(0, THE_CLASH), on(1, LocalTime.of(18, 30)), on(2, LocalTime.of(19, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, ignoringAttendance());
+        Ranking ranking = Ranking.of(aCohort(), candidates, ignoringAttendance(), Set.of());
 
         assertThat(tiersOf(ranking.all()))
                 .containsExactly(Tier.RECOMMENDED, Tier.RECOMMENDED, Tier.COMPROMISE);
@@ -49,9 +49,9 @@ class RankingTest {
     void aSlotExactlyAtTheFloorIsStillRecommendedAndOneStudentMoreIsNot() {
         List<Candidate> justAtIt = List.of(on(0, THE_CLASH));
 
-        assertThat(tiersOf(Ranking.of(aCohort(20, 3), justAtIt, balanced()).all()))
+        assertThat(tiersOf(Ranking.of(aCohort(20, 3), justAtIt, balanced(), Set.of()).all()))
                 .containsExactly(Tier.RECOMMENDED);
-        assertThat(tiersOf(Ranking.of(aCohort(20, 4), justAtIt, balanced()).all()))
+        assertThat(tiersOf(Ranking.of(aCohort(20, 4), justAtIt, balanced(), Set.of()).all()))
                 .containsExactly(Tier.COMPROMISE);
     }
 
@@ -60,7 +60,7 @@ class RankingTest {
         List<Candidate> candidates = List.of(on(0, THE_CLASH), on(1, LocalTime.of(10, 0)),
                 on(2, LocalTime.of(10, 0)), on(3, LocalTime.of(10, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced());
+        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         assertThat(tiersOf(ranking.shown())).containsOnly(Tier.RECOMMENDED).hasSize(3);
         assertThat(tiersOf(ranking.all())).contains(Tier.COMPROMISE);
@@ -71,7 +71,7 @@ class RankingTest {
         List<Candidate> candidates = List.of(on(0, THE_CLASH), on(1, LocalTime.of(10, 0)),
                 on(2, LocalTime.of(10, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced());
+        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         assertThat(tiersOf(ranking.shown()))
                 .containsExactly(Tier.RECOMMENDED, Tier.RECOMMENDED, Tier.COMPROMISE);
@@ -85,7 +85,7 @@ class RankingTest {
             candidates.add(on(day, LocalTime.of(14, 0)));
         }
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced());
+        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         assertThat(ranking.shown()).hasSize(5);
         assertThat(ranking.all()).hasSize(8);
@@ -102,7 +102,7 @@ class RankingTest {
         candidates.add(on(2, LocalTime.of(9, 0)));
         candidates.add(on(3, LocalTime.of(9, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced());
+        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         assertThat(ranking.shown()).hasSize(5);
         assertThat(datesOf(ranking.shown().subList(0, 3))).doesNotHaveDuplicates();
@@ -120,7 +120,7 @@ class RankingTest {
         candidates.add(on(2, LocalTime.of(19, 0)));
         candidates.add(on(3, LocalTime.of(19, 0)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced());
+        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         assertThat(new LinkedHashSet<>(datesOf(ranking.shown())))
                 .hasSizeGreaterThanOrEqualTo(3);
@@ -134,7 +134,7 @@ class RankingTest {
                     SlotGrid.slotOf(LocalTime.of(9, 0)) + quarter, BIG_ROOM));
         }
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced());
+        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         assertThat(ranking.shown()).hasSize(5);
         assertThat(datesOf(ranking.shown())).containsOnly(MONDAY.plusDays(1));
@@ -148,8 +148,8 @@ class RankingTest {
             candidates.add(on(day, LocalTime.of(14, 0)));
         }
 
-        Ranking once = Ranking.of(aCohort(), candidates, balanced());
-        Ranking twice = Ranking.of(aCohort(), candidates, balanced());
+        Ranking once = Ranking.of(aCohort(), candidates, balanced(), Set.of());
+        Ranking twice = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         assertThat(labelsOf(once.all())).isEqualTo(labelsOf(twice.all()));
         assertThat(labelsOf(once.shown())).isEqualTo(labelsOf(twice.shown()));
@@ -167,7 +167,7 @@ class RankingTest {
             }
         }
 
-        Ranking ranking = Ranking.of(plainDays(), candidates, onlyTheHourOfTheDay());
+        Ranking ranking = Ranking.of(plainDays(), candidates, onlyTheHourOfTheDay(), Set.of());
 
         assertThat(ranking.all()).extracting(Suggestion::score)
                 .extracting(ScoreBreakdown::total).containsOnly(1.0);
@@ -182,7 +182,7 @@ class RankingTest {
 
     @Test
     void nothingFeasibleMeansNothingShownRatherThanAnEmptyRowOfFive() {
-        Ranking ranking = Ranking.of(aCohort(), List.of(), balanced());
+        Ranking ranking = Ranking.of(aCohort(), List.of(), balanced(), Set.of());
 
         assertThat(ranking.shown()).isEmpty();
         assertThat(ranking.all()).isEmpty();
@@ -190,7 +190,7 @@ class RankingTest {
 
     @Test
     void whatTheRankingHandsOutCannotBeChanged() {
-        Ranking ranking = Ranking.of(aCohort(), List.of(on(1, LocalTime.of(9, 0))), balanced());
+        Ranking ranking = Ranking.of(aCohort(), List.of(on(1, LocalTime.of(9, 0))), balanced(), Set.of());
 
         assertThat(ranking.shown()).isUnmodifiable();
         assertThat(ranking.all()).isUnmodifiable();
@@ -201,7 +201,7 @@ class RankingTest {
         List<Candidate> candidates = List.of(on(1, LocalTime.of(19, 0)),
                 on(2, LocalTime.of(10, 0)), on(3, LocalTime.of(16, 30)));
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced());
+        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         List<Double> totals = ranking.all().stream()
                 .map(offer -> offer.score().total()).toList();
@@ -223,7 +223,7 @@ class RankingTest {
             }
         }
 
-        Ranking ranking = Ranking.of(aCohort(), candidates, balanced());
+        Ranking ranking = Ranking.of(aCohort(), candidates, balanced(), Set.of());
 
         assertThat(halfDaysIn(ranking.shown())).hasSize(4);
     }
