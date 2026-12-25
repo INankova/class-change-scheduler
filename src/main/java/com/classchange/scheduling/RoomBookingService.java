@@ -34,7 +34,15 @@ public class RoomBookingService {
         RoomBooking booking = bookings.findById(bookingId)
                 .orElseThrow(() -> new IllegalArgumentException("no booking " + bookingId));
         booking.heldFor(sessionId);
-        bookings.saveAndFlush(booking);
+        try {
+            bookings.saveAndFlush(booking);
+        } catch (DataAccessException e) {
+            if (OverlapDetection.lostTheRace(e)) {
+                throw new RoomUnavailableException(booking.getRoomId(), booking.getStartsAt(),
+                        booking.getEndsAt(), e);
+            }
+            throw e;
+        }
     }
 
     @Transactional
