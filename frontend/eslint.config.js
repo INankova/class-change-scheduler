@@ -13,6 +13,15 @@ export default tseslint.config(
     },
   },
   {
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", {
+        argsIgnorePattern: "^_",
+        varsIgnorePattern: "^_",
+        ignoreRestSiblings: true,
+      }],
+    },
+  },
+  {
     files: ["src/api/schema.d.ts"],
     extends: [tseslint.configs.disableTypeChecked],
     rules: {

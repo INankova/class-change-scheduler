@@ -11,7 +11,7 @@ import com.classchange.announcement.Confirmations;
 import com.classchange.announcement.NothingToConfirmException;
 import com.classchange.announcement.UnknownAnnouncementException;
 import com.classchange.makeup.Obstacle;
-import com.classchange.makeup.Outcome;
+import com.classchange.makeup.proposal.Proposed;
 import com.classchange.makeup.Preset;
 import com.classchange.makeup.proposal.AlreadyConfirmedException;
 import com.classchange.makeup.proposal.Suggestions;
@@ -55,9 +55,9 @@ class MakeupSuggestionController {
                                 @PathVariable UUID announcementId,
                                 @RequestParam(defaultValue = "BALANCED") Preset preset) {
         ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
-        Outcome outcome = suggestions.propose(announcementId, mine.getSessionId(), preset,
+        Proposed proposed = suggestions.propose(announcementId, mine.getSessionId(), preset,
                 clock.instant());
-        return view.of(outcome, mine.getSessionId());
+        return view.of(proposed, mine.getSessionId());
     }
 
     @PostMapping("/{candidateId}/confirm")
@@ -71,7 +71,7 @@ class MakeupSuggestionController {
         return switch (outcome) {
             case Confirmation.Confirmed(UUID makeupSessionId) ->
                     ResponseEntity.ok(new ConfirmedMakeup(makeupSessionId));
-            case Confirmation.Stale(List<Obstacle> inTheWay, Outcome refreshed) ->
+            case Confirmation.Stale(List<Obstacle> inTheWay, Proposed refreshed) ->
                     ResponseEntity.status(HttpStatus.CONFLICT)
                             .body(new StaleProposal("the slot you chose no longer stands",
                                     SuggestionView.blocking(inTheWay),

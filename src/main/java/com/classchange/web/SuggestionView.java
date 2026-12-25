@@ -26,6 +26,7 @@ import com.classchange.makeup.Criterion;
 import com.classchange.makeup.NearMiss;
 import com.classchange.makeup.Obstacle;
 import com.classchange.makeup.Outcome;
+import com.classchange.makeup.proposal.Proposed;
 import com.classchange.makeup.Preset;
 import com.classchange.makeup.Relaxation;
 import com.classchange.makeup.Sitting;
@@ -62,23 +63,24 @@ class SuggestionView {
         this.groups = groups;
     }
 
-    SuggestionsResponse of(Outcome outcome, UUID originSessionId) {
-        return switch (outcome) {
-            case Outcome.Found found -> found(found, originSessionId);
+    SuggestionsResponse of(Proposed proposed, UUID originSessionId) {
+        return switch (proposed.outcome()) {
+            case Outcome.Found found -> found(found, proposed, originSessionId);
             case Outcome.NothingFound nothing -> nothing(nothing);
         };
     }
 
-    private SuggestionsResponse found(Outcome.Found found, UUID originSessionId) {
+    private SuggestionsResponse found(Outcome.Found found, Proposed proposed,
+                                      UUID originSessionId) {
         Origin origin = originOf(originSessionId);
         Map<UUID, String> roomCodes = roomCodesOf(found.ranking().all());
         List<SuggestedSlot> shown = new ArrayList<>();
         for (Suggestion suggestion : found.ranking().shown()) {
-            shown.add(card(suggestion, origin, roomCodes));
+            shown.add(card(suggestion, proposed.idOf(suggestion.sitting()), origin, roomCodes));
         }
         List<RankedSlot> all = new ArrayList<>();
         for (Suggestion suggestion : found.ranking().all()) {
-            all.add(row(suggestion, origin, roomCodes));
+            all.add(row(suggestion, proposed.idOf(suggestion.sitting()), origin, roomCodes));
         }
         return new SuggestionsResponse(shown, all, found.applied(), null, List.of());
     }
@@ -131,21 +133,23 @@ class SuggestionView {
         return codes;
     }
 
-    private SuggestedSlot card(Suggestion suggestion, Origin origin, Map<UUID, String> codes) {
-        RankedSlot row = row(suggestion, origin, codes);
-        return new SuggestedSlot(row.halves(), row.tier(), row.relativeToOriginal(),
-                row.attendance(), row.reasons(), whoCannotAttend(suggestion), row.total(),
-                row.breakdown(), row.policyVersion(), row.preset(), row.relaxations());
+    private SuggestedSlot card(Suggestion suggestion, UUID candidateId, Origin origin,
+                               Map<UUID, String> codes) {
+        RankedSlot row = row(suggestion, candidateId, origin, codes);
+        return new SuggestedSlot(row.candidateId(), row.halves(), row.tier(),
+                row.relativeToOriginal(), row.attendance(), row.reasons(),
+                whoCannotAttend(suggestion), row.total(), row.breakdown(), row.policyVersion(),
+                row.preset(), row.relaxations());
     }
 
-    private static RankedSlot row(Suggestion suggestion, Origin origin,
+    private static RankedSlot row(Suggestion suggestion, UUID candidateId, Origin origin,
                                   Map<UUID, String> codes) {
         List<Half> halves = new ArrayList<>();
         for (Candidate sitting : halvesOf(suggestion.sitting())) {
             halves.add(half(sitting, suggestion.length(), codes));
         }
         Attendance attendance = suggestion.attendance();
-        return new RankedSlot(halves, suggestion.tier(),
+        return new RankedSlot(candidateId, halves, suggestion.tier(),
                 relativeTo(origin.date(), halves.getFirst().date()),
                 new AttendanceSummary(attendance.canCome(), attendance.headcount()),
                 reasons(suggestion, origin), suggestion.score().total(),
@@ -252,17 +256,17 @@ class SuggestionView {
     record WhoCannotAttend(UUID studentId, String name, List<String> clashesWith) {
     }
 
-    record RankedSlot(List<Half> halves, Tier tier, String relativeToOriginal,
-                      AttendanceSummary attendance, List<String> reasons, double total,
-                      Map<Criterion, Double> breakdown, int policyVersion, Preset preset,
-                      Set<Relaxation> relaxations) {
+    record RankedSlot(UUID candidateId, List<Half> halves, Tier tier,
+                      String relativeToOriginal, AttendanceSummary attendance,
+                      List<String> reasons, double total, Map<Criterion, Double> breakdown,
+                      int policyVersion, Preset preset, Set<Relaxation> relaxations) {
     }
 
-    record SuggestedSlot(List<Half> halves, Tier tier, String relativeToOriginal,
-                         AttendanceSummary attendance, List<String> reasons,
-                         List<WhoCannotAttend> whoCannotAttend, double total,
-                         Map<Criterion, Double> breakdown, int policyVersion, Preset preset,
-                         Set<Relaxation> relaxations) {
+    record SuggestedSlot(UUID candidateId, List<Half> halves, Tier tier,
+                         String relativeToOriginal, AttendanceSummary attendance,
+                         List<String> reasons, List<WhoCannotAttend> whoCannotAttend,
+                         double total, Map<Criterion, Double> breakdown, int policyVersion,
+                         Preset preset, Set<Relaxation> relaxations) {
     }
 
     record BlockingDetail(Blocker kind, Set<UUID> what) {
