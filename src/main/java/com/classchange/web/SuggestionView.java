@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -195,10 +196,14 @@ class SuggestionView {
             codes.put(group.getId(), group.getCode());
         }
         List<WhoCannotAttend> kept = new ArrayList<>();
-        keptAwayBy.forEach((student, elsewhere) -> kept.add(new WhoCannotAttend(student,
-                names.get(student), elsewhere.stream().map(codes::get).sorted().toList())));
-        kept.sort(Comparator.comparing(WhoCannotAttend::name,
-                Comparator.nullsLast(Comparator.naturalOrder())));
+        keptAwayBy.forEach((student, elsewhere) -> {
+            String name = names.get(student);
+            if (name != null) {
+                kept.add(new WhoCannotAttend(student, name, elsewhere.stream()
+                        .map(codes::get).filter(Objects::nonNull).sorted().toList()));
+            }
+        });
+        kept.sort(Comparator.comparing(WhoCannotAttend::name));
         return kept;
     }
 
