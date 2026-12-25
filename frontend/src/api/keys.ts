@@ -16,6 +16,9 @@ export const cacheKeys = {
   affected: (sessionId: string) =>
     ["session", sessionId, "affected"] as const,
 
+  calendars: (announcementId: string, from: string) =>
+    ["announcement", announcementId, "calendars", from] as const,
+
   awaitingMakeup: (instructorId: string) =>
     ["awaiting-makeup", instructorId] as const,
 

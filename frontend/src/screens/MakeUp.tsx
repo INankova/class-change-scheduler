@@ -1,23 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { useCalendars, weekAround } from "../api/calendars";
 import { PRESETS, useChosen } from "../api/chosen";
 import {
   asAFraction, theRestOfTheRanking, theWholeBreakdown, useSuggestions, whatBlockedIt,
   whenTheSlotRuns,
 } from "../api/suggestions";
 import SlotCard from "./SlotCard";
+import WeekOverlay from "./WeekOverlay";
 
 export default function MakeUp() {
   const { announcementId = "" } = useParams();
   const { candidateId, preset, choose, choosePreset } = useChosen();
   const suggestions = useSuggestions(announcementId, preset);
   const [focused, setFocused] = useState(0);
+  const [pointedAt, setPointedAt] = useState<string | null>(null);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [showingTheRest, setShowingTheRest] = useState(false);
   const list = useRef<HTMLUListElement>(null);
 
   const shown = suggestions.data?.shown ?? [];
   const chosen = shown.find((slot) => slot.candidateId === candidateId) ?? null;
   const settling = suggestions.isPlaceholderData || suggestions.isFetching;
+  const ghost = shown.find((slot) => slot.candidateId === pointedAt) ?? chosen;
+  const around = weekAround(ghost?.halves[0]?.date ?? shown[0]?.halves[0]?.date ?? "");
+  const calendars = useCalendars(announcementId, around.from, around.to);
 
   useEffect(() => {
     if (focused >= shown.length && shown.length > 0) {
@@ -74,6 +81,27 @@ export default function MakeUp() {
         <p role="alert" className="text-sm text-rose-700">Could not ask the server.</p>
       )}
 
+      {calendars.data !== undefined && (
+        <WeekOverlay
+          answer={calendars.data}
+          showing={new Set(calendars.data.calendars
+            .map((calendar) => calendar.id)
+            .filter((id) => !hidden.has(id)))}
+          onToggle={(calendarId) => {
+            setHidden((was) => {
+              const next = new Set(was);
+              if (next.has(calendarId)) {
+                next.delete(calendarId);
+              } else {
+                next.add(calendarId);
+              }
+              return next;
+            });
+          }}
+          ghost={ghost}
+        />
+      )}
+
       <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
         <div>
           <ul
@@ -94,6 +122,9 @@ export default function MakeUp() {
                 chosen={slot.candidateId === candidateId}
                 tabIndex={place === focused ? 0 : -1}
                 onFocus={() => { setFocused(place); }}
+                onPoint={(pointing) => {
+                  setPointedAt(pointing ? slot.candidateId : null);
+                }}
                 onChoose={() => { choose(slot.candidateId); }}
               />
             ))}

@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
 import MakeUp from "./MakeUp";
 import { ANNOUNCEMENT, AN_INSTRUCTOR, show, signedInAs } from "../test/render";
-import { aSlot, anAnswerWith } from "../test/aSlot";
+import { aSlot, anAnswerWith, answeringBoth } from "../test/aSlot";
+import { urlOf } from "../test/fetching";
 
 const FIRST = "aaaaaaaa-0000-0000-0000-000000000001";
 const SECOND = "aaaaaaaa-0000-0000-0000-000000000002";
@@ -38,11 +39,15 @@ function at(search: string) {
 }
 
 function answered() {
-  return vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-    Promise.resolve(new Response(JSON.stringify(anAnswerWith(
-      aSlot(FIRST, "2026-03-03"),
-      aSlot(SECOND, "2026-03-05"),
-    )), { status: 200, headers: { "Content-Type": "application/json" } })));
+  return vi.spyOn(globalThis, "fetch").mockImplementation(answeringBoth(anAnswerWith(
+    aSlot(FIRST, "2026-03-03"),
+    aSlot(SECOND, "2026-03-05"),
+  )));
+}
+
+function ranked(asked: ReturnType<typeof answered>): string[] {
+  return asked.mock.calls.map(([to]) => urlOf(to))
+    .filter((url) => url.includes("makeup-suggestions"));
 }
 
 async function chosen(): Promise<HTMLElement> {
@@ -97,7 +102,7 @@ describe("the slot the instructor is looking at", () => {
 
     await screen.findByText(ON_THE_THIRD);
     await userEvent.click(screen.getByRole("button", { name: "best attendance" }));
-    await waitFor(() => { expect(asked).toHaveBeenCalledTimes(2); });
+    await waitFor(() => { expect(ranked(asked)).toHaveLength(2); });
 
     await userEvent.click(screen.getByRole("button", { name: "balanced" }));
     await waitFor(() => {
@@ -105,8 +110,7 @@ describe("the slot the instructor is looking at", () => {
         .toHaveAttribute("aria-pressed", "true");
     });
 
-    expect(asked).toHaveBeenCalledTimes(2);
-    expect(asked.mock.calls.map(([to]) => to)).toEqual([
+    expect(ranked(asked)).toEqual([
       `/api/announcements/${ANNOUNCEMENT}/makeup-suggestions?preset=BALANCED`,
       `/api/announcements/${ANNOUNCEMENT}/makeup-suggestions?preset=BEST_ATTENDANCE`,
     ]);

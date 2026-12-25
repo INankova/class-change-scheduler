@@ -2,12 +2,14 @@ import type { SuggestedSlot } from "../api/contract";
 import { asAFraction, howFullTheBarIs, howManyCanCome, whenTheSlotRuns, whyThisSlot }
   from "../api/suggestions";
 
-export default function SlotCard({ slot, place, chosen, onChoose, onFocus, tabIndex, id }: {
+export default function SlotCard({ slot, place, chosen, onChoose, onFocus, onPoint,
+                                   tabIndex, id }: {
   slot: SuggestedSlot;
   place: number;
   chosen: boolean;
   onChoose: () => void;
   onFocus: () => void;
+  onPoint: (pointing: boolean) => void;
   tabIndex: number;
   id: string;
 }) {
@@ -21,7 +23,10 @@ export default function SlotCard({ slot, place, chosen, onChoose, onFocus, tabIn
       aria-selected={chosen}
       tabIndex={tabIndex}
       onClick={onChoose}
-      onFocus={onFocus}
+      onFocus={() => { onFocus(); onPoint(true); }}
+      onBlur={() => { onPoint(false); }}
+      onMouseEnter={() => { onPoint(true); }}
+      onMouseLeave={() => { onPoint(false); }}
       className={`cursor-pointer rounded-lg border p-4 transition-colors ${chosen
         ? "border-slate-900 bg-white ring-2 ring-slate-900"
         : "border-slate-300 bg-white hover:border-slate-500"}`}
