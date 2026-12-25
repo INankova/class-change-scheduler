@@ -20,6 +20,7 @@ Thumbs.db
 
 # Front end (from M5)
 node_modules/
+frontend/src/api/schema.d.ts
 dist/
 .vite/
 *.tsbuildinfo
