@@ -61,6 +61,13 @@ public class ClassSeries {
     @Enumerated(EnumType.STRING)
     private Set<RoomFeature> requiredFeatures = new HashSet<>();
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "class_series_preferred_feature",
+            joinColumns = @JoinColumn(name = "series_id"))
+    @Column(name = "feature", nullable = false, length = 32)
+    @Enumerated(EnumType.STRING)
+    private Set<RoomFeature> preferredFeatures = new HashSet<>();
+
     protected ClassSeries() {
     }
 
@@ -120,7 +127,15 @@ public class ClassSeries {
         return Set.copyOf(groupIds);
     }
 
+    public void prefers(Set<RoomFeature> features) {
+        this.preferredFeatures = new HashSet<>(features);
+    }
+
     public Set<RoomFeature> getRequiredFeatures() {
         return Set.copyOf(requiredFeatures);
+    }
+
+    public Set<RoomFeature> getPreferredFeatures() {
+        return Set.copyOf(preferredFeatures);
     }
 }

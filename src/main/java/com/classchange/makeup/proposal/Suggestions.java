@@ -63,7 +63,8 @@ public class Suggestions {
                 teachingDays,
                 loosened.contains(Relaxation.LATER_TEACHING_HOURS),
                 loosened.contains(Relaxation.TWO_HALF_SESSIONS),
-                loosened.contains(Relaxation.CAPACITY_FOR_THOSE_WHO_CAN_COME));
+                loosened.contains(Relaxation.CAPACITY_FOR_THOSE_WHO_CAN_COME),
+                loosened.contains(Relaxation.ONLY_REQUIRED_FEATURES));
 
         AvailabilitySnapshot snapshot = snapshots.forSession(sessionId, searching);
         return new Attempt(snapshot, loosened.contains(Relaxation.LOWER_ATTENDANCE_FLOOR)

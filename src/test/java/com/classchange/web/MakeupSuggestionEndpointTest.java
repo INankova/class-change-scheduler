@@ -27,6 +27,7 @@ import com.classchange.scheduling.AcademicCalendarRepository;
 import com.classchange.scheduling.Building;
 import com.classchange.scheduling.BuildingRepository;
 import com.classchange.scheduling.ClassSeries;
+import com.classchange.scheduling.RoomFeature;
 import com.classchange.scheduling.ClassSeriesRepository;
 import com.classchange.scheduling.ClassSession;
 import com.classchange.scheduling.ClassSessionRepository;
@@ -114,6 +115,7 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
     private UUID term;
     private UUID room;
     private UUID tightRoom;
+    private UUID plainRoom;
     private UUID theGroup;
 
     @BeforeEach
@@ -123,7 +125,8 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
         jdbc.execute("""
                 TRUNCATE suppressed_address, notification_delivery, notification,
                          change_announcement, class_session, class_series_group,
-                         class_series_feature, class_series, course, room_booking, room_feature,
+                         class_series_feature, class_series_preferred_feature, class_series,
+                         course, room_booking, room_feature,
                          room, building_travel, building, academic_calendar, term,
                          group_membership, student, student_group, instructor
                 RESTART IDENTITY CASCADE
@@ -309,6 +312,22 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
         assertThat(roomsIn(rescued)).containsExactly(tightRoom);
     }
 
+    @Test
+    void theOnlyRoomWithThePreferredFittingBeingBookedIsWhatR5IsFor() throws Exception {
+        UUID announcement = anAnnouncementWhoseOnlyEquippedRoomIsBookedSolid();
+
+        String rescued = mvc.perform(get(url(announcement))
+                        .header("X-Instructor-Id", instructor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shown.length()")
+                        .value(org.hamcrest.Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$.relaxationsApplied")
+                        .value(org.hamcrest.Matchers.hasItem("ONLY_REQUIRED_FEATURES")))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(roomsIn(rescued)).containsExactly(plainRoom);
+    }
+
     private static String url(UUID announcement) {
         return "/api/announcements/" + announcement + "/makeup-suggestions";
     }
@@ -367,6 +386,21 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
         jdbc.update("UPDATE room SET capacity = 25 WHERE id = ?", room);
         tightRoom = room;
         theChoirRehearsesEveryDay(10);
+        return announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION,
+                session, instructor, "Illness", null, true, false)).getId();
+    }
+
+    private UUID anAnnouncementWhoseOnlyEquippedRoomIsBookedSolid() {
+        UUID session = aSessionWith(3);
+        plainRoom = rooms.saveAndFlush(new Room("N-102", jdbc.queryForObject(
+                "SELECT id FROM building LIMIT 1", UUID.class), 40, Set.of())).getId();
+        jdbc.update("INSERT INTO room_feature (room_id, feature) VALUES (?, 'PROJECTOR')", room);
+        ClassSeries taught = allSeries.findById(sessions.findById(session).orElseThrow()
+                .getSeriesId()).orElseThrow();
+        taught.prefers(Set.of(RoomFeature.PROJECTOR));
+        allSeries.saveAndFlush(taught);
+        theRoomIsTakenFrom(TERM_START, TERM_START.plusDays(70),
+                LocalTime.of(7, 0), LocalTime.of(22, 0));
         return announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION,
                 session, instructor, "Illness", null, true, false)).getId();
     }

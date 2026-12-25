@@ -69,10 +69,10 @@
   "series": [
     { "course": "DB101", "instructor": "p.ivanov@example.edu", "dayOfWeek": "TUESDAY",
       "startTime": "10:00", "durationMinutes": 90, "room": "N-101",
-      "groups": ["CS-2A", "CS-2B"], "requiredFeatures": ["PROJECTOR"] },
+      "groups": ["CS-2A", "CS-2B"], "requiredFeatures": [], "preferredFeatures": ["PROJECTOR"] },
     { "course": "ALG101", "instructor": "m.georgieva@example.edu", "dayOfWeek": "THURSDAY",
       "startTime": "14:00", "durationMinutes": 90, "room": "N-102",
-      "groups": ["CS-2A", "CS-2B"], "requiredFeatures": ["PROJECTOR"] },
+      "groups": ["CS-2A", "CS-2B"], "requiredFeatures": [], "preferredFeatures": ["PROJECTOR"] },
     { "course": "OS201", "instructor": "k.dimitrov@example.edu", "dayOfWeek": "MONDAY",
       "startTime": "09:00", "durationMinutes": 120, "room": "A-101",
       "groups": ["CS-3A", "CS-3B"], "requiredFeatures": ["LAB"] },
@@ -81,16 +81,16 @@
       "groups": ["CS-3A", "CS-3B"], "requiredFeatures": ["LAB"] },
     { "course": "STAT210", "instructor": "r.stoyanova@example.edu", "dayOfWeek": "TUESDAY",
       "startTime": "14:00", "durationMinutes": 90, "room": "N-103",
-      "groups": ["EL-STAT"], "requiredFeatures": ["PROJECTOR"] },
+      "groups": ["EL-STAT"], "requiredFeatures": [], "preferredFeatures": ["PROJECTOR"] },
     { "course": "SE250", "instructor": "v.petrov@example.edu", "dayOfWeek": "MONDAY",
       "startTime": "14:00", "durationMinutes": 90, "room": "S-102",
-      "groups": ["SE-2A", "SE-2B"], "requiredFeatures": ["PROJECTOR"] },
+      "groups": ["SE-2A", "SE-2B"], "requiredFeatures": [], "preferredFeatures": ["PROJECTOR"] },
     { "course": "DB101", "instructor": "p.ivanov@example.edu", "dayOfWeek": "FRIDAY",
       "startTime": "10:00", "durationMinutes": 90, "room": "S-101",
-      "groups": ["DS-1A"], "requiredFeatures": ["PROJECTOR"] },
+      "groups": ["DS-1A"], "requiredFeatures": [], "preferredFeatures": ["PROJECTOR"] },
     { "course": "ALG101", "instructor": "e.nikolova@example.edu", "dayOfWeek": "WEDNESDAY",
       "startTime": "09:00", "durationMinutes": 90, "room": "S-104",
-      "groups": ["SE-2A"], "requiredFeatures": ["PROJECTOR"] }
+      "groups": ["SE-2A"], "requiredFeatures": [], "preferredFeatures": ["PROJECTOR"] }
   ],
   "externalBookings": [
     { "room": "A-101", "date": "2026-03-16", "startTime": "09:00", "durationMinutes": 180 },

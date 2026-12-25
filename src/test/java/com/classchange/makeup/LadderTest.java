@@ -163,22 +163,60 @@ class LadderTest {
                 .isInstanceOf(Outcome.NothingFound.class);
     }
 
+    @Test
+    void aSlotTwoThirdsOfTheClassCanMakeIsOfferedOnlyOnceTheFloorComesDownAtR3() {
+        Asked asked = new Asked(loosened ->
+                whenSomeCannotCome(10, aRoomThatIsFree(), loosened));
+
+        Outcome.Found climb = found(Ladder.climb(asked, LONG_AGO));
+
+        assertThat(climb.applied()).contains(Relaxation.LOWER_ATTENDANCE_FLOOR)
+                .doesNotContain(Relaxation.CAPACITY_FOR_THOSE_WHO_CAN_COME,
+                        Relaxation.ONLY_REQUIRED_FEATURES, Relaxation.TWO_HALF_SESSIONS);
+        assertThat(climb.ranking().all()).isNotEmpty()
+                .allMatch(offer -> offer.tier() == Tier.RECOMMENDED);
+    }
+
+    @Test
+    void aCompromiseNoRungCanLiftIsStillOfferedRatherThanWithheld() {
+        Asked asked = new Asked(loosened ->
+                whenSomeCannotCome(25, aRoomThatIsFree(), loosened));
+
+        Outcome.Found climb = found(Ladder.climb(asked, LONG_AGO));
+
+        assertThat(climb.ranking().all()).isNotEmpty()
+                .allMatch(offer -> offer.tier() == Tier.COMPROMISE);
+        assertThat(climb.applied()).isEmpty();
+        assertThat(asked.everyRequest).hasSize(Relaxation.values().length + 1);
+    }
+
     private static Attempt whenTenCannotCome(List<RoomSlots> rooms,
                                              Set<Relaxation> loosened) {
+        return whenSomeCannotCome(10, rooms, loosened);
+    }
+
+    private static Attempt whenSomeCannotCome(int cannotCome, List<RoomSlots> rooms,
+                                              Set<Relaxation> loosened) {
         Duration asked = loosened.contains(Relaxation.TWO_HALF_SESSIONS)
                 ? Duration.ofMinutes(45) : Duration.ofMinutes(90);
         long open = SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(20, 0));
         UUID elsewhere = UUID.randomUUID();
         Map<UUID, Set<UUID>> who = new LinkedHashMap<>();
         for (int student = 0; student < 30; student++) {
-            who.put(UUID.randomUUID(), student < 10 ? Set.of(elsewhere) : Set.<UUID>of());
+            who.put(UUID.randomUUID(),
+                    student < cannotCome ? Set.of(elsewhere) : Set.<UUID>of());
         }
         return new Attempt(new AvailabilitySnapshot(SOFIA, List.of(MONDAY),
                 asked, 30, Set.of(), THE_ROOM, MONDAY.minusDays(7),
                 LocalTime.of(10, 0), new long[] { open }, new long[] { open },
                 new long[] { SlotGrid.everyHalfHour() }, Map.of(), Map.of(), who,
                 Map.of(elsewhere, new long[] { open }), Map.of(),
-                TravelTimes.assuming(20), List.of(), rooms), balanced());
+                TravelTimes.assuming(20), List.of(), rooms), asTheFloorStands(loosened));
+    }
+
+    private static SuggestionPolicy asTheFloorStands(Set<Relaxation> loosened) {
+        return loosened.contains(Relaxation.LOWER_ATTENDANCE_FLOOR)
+                ? balanced(0.60) : balanced();
     }
 
     private static final class Asked implements Function<Set<Relaxation>, Attempt> {
@@ -244,6 +282,10 @@ class LadderTest {
     }
 
     private static SuggestionPolicy balanced() {
+        return balanced(0.85);
+    }
+
+    private static SuggestionPolicy balanced(double attendanceFloor) {
         Map<Criterion, Double> weights = new EnumMap<>(Criterion.class);
         weights.put(Criterion.ATTENDANCE, 0.32);
         weights.put(Criterion.RECENCY, 0.18);
@@ -253,6 +295,6 @@ class LadderTest {
         weights.put(Criterion.INSTRUCTOR_PREFERENCE, 0.08);
         weights.put(Criterion.LOAD_BALANCE, 0.06);
         weights.put(Criterion.TRAVEL, 0.04);
-        return new SuggestionPolicy(1, Preset.BALANCED, weights, 0.85, 6.0);
+        return new SuggestionPolicy(1, Preset.BALANCED, weights, attendanceFloor, 6.0);
     }
 }

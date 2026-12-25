@@ -31,6 +31,7 @@ import com.classchange.scheduling.Course;
 import com.classchange.scheduling.CourseRepository;
 import com.classchange.scheduling.DayKind;
 import com.classchange.scheduling.Room;
+import com.classchange.scheduling.RoomFeature;
 import com.classchange.scheduling.RoomRepository;
 import com.classchange.scheduling.SessionStatus;
 import com.classchange.scheduling.Term;
@@ -101,7 +102,8 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
         jdbc.execute("""
                 TRUNCATE suppressed_address, notification_delivery, notification,
                          change_announcement, class_session, class_series_group,
-                         class_series_feature, class_series, course, room_booking, room_feature,
+                         class_series_feature, class_series_preferred_feature, class_series,
+                         course, room_booking, room_feature,
                          room, building_travel, building, academic_calendar, term,
                          group_membership, student, student_group, instructor
                 RESTART IDENTITY CASCADE
@@ -114,7 +116,7 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
 
         AvailabilitySnapshot asTimetabled = snapshots.forSession(session, asTimetabled());
         AvailabilitySnapshot intoTheEvening = snapshots.forSession(session,
-                new SearchTerms(FROM, FROM.plusDays(14), 5, true, false, false));
+                new SearchTerms(FROM, FROM.plusDays(14), 5, true, false, false, false));
 
         assertThat(lastOpenSlotOf(asTimetabled))
                 .isEqualTo(SlotGrid.slotOf(LocalTime.of(20, 0)) - 1);
@@ -127,7 +129,7 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
         UUID session = aSession(30);
 
         AvailabilitySnapshot intoTheEvening = snapshots.forSession(session,
-                new SearchTerms(FROM, FROM.plusDays(14), 5, true, false, false));
+                new SearchTerms(FROM, FROM.plusDays(14), 5, true, false, false, false));
 
         assertThat(Long.numberOfTrailingZeros(intoTheEvening.calendarOpen()[0]))
                 .isEqualTo(SlotGrid.slotOf(LocalTime.of(8, 0)));
@@ -139,7 +141,7 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
 
         AvailabilitySnapshot whole = snapshots.forSession(session, asTimetabled());
         AvailabilitySnapshot halved = snapshots.forSession(session,
-                new SearchTerms(FROM, FROM.plusDays(14), 5, false, true, false));
+                new SearchTerms(FROM, FROM.plusDays(14), 5, false, true, false, false));
 
         assertThat(whole.sessionDuration()).isEqualTo(Duration.ofMinutes(90));
         assertThat(halved.sessionDuration()).isEqualTo(Duration.ofMinutes(45));
@@ -152,7 +154,7 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
 
         AvailabilitySnapshot asTimetabled = snapshots.forSession(session, asTimetabled());
         AvailabilitySnapshot forThoseWhoCanCome = snapshots.forSession(session,
-                new SearchTerms(FROM, FROM.plusDays(14), 5, false, false, true));
+                new SearchTerms(FROM, FROM.plusDays(14), 5, false, false, true, false));
 
         assertThat(roomIdsOf(asTimetabled)).containsExactly(bigRoom);
         assertThat(roomIdsOf(forThoseWhoCanCome)).contains(bigRoom, smallRoom);
@@ -163,9 +165,9 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
         UUID session = aSession(30);
 
         AvailabilitySnapshot three = snapshots.forSession(session,
-                new SearchTerms(FROM, FROM.plusDays(28), 3, false, false, false));
+                new SearchTerms(FROM, FROM.plusDays(28), 3, false, false, false, false));
         AvailabilitySnapshot ten = snapshots.forSession(session,
-                new SearchTerms(FROM, FROM.plusDays(28), 10, false, false, false));
+                new SearchTerms(FROM, FROM.plusDays(28), 10, false, false, false, false));
 
         assertThat(three.days()).hasSize(3);
         assertThat(ten.days()).hasSize(10);
@@ -177,10 +179,35 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
         UUID session = aSession(30);
 
         AvailabilitySnapshot asked = snapshots.forSession(session,
-                new SearchTerms(FROM, FROM.plusDays(6), 30, false, false, false));
+                new SearchTerms(FROM, FROM.plusDays(6), 30, false, false, false, false));
 
         assertThat(asked.days()).hasSize(5).allSatisfy(day ->
                 assertThat(day.getDayOfWeek()).isNotIn(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY));
+    }
+
+    @Test
+    void aRoomWithoutAPreferredFittingQualifiesOnlyWhenThePreferredOnesAreDropped() {
+        UUID session = aSession(20, 0, Set.of(RoomFeature.PROJECTOR), Set.of(),
+                Set.of(RoomFeature.PROJECTOR));
+
+        AvailabilitySnapshot asTimetabled = snapshots.forSession(session, asTimetabled());
+        AvailabilitySnapshot onlyRequired = snapshots.forSession(session,
+                new SearchTerms(FROM, FROM.plusDays(14), 5, false, false, false, true));
+
+        assertThat(roomIdsOf(asTimetabled)).containsExactly(bigRoom);
+        assertThat(roomIdsOf(onlyRequired)).contains(bigRoom, smallRoom);
+    }
+
+    @Test
+    void aRequiredFittingOutlivesTheRungThatDropsThePreferredOnes() {
+        UUID session = aSession(20, 0, Set.of(RoomFeature.LAB), Set.of(RoomFeature.LAB),
+                Set.of());
+
+        AvailabilitySnapshot onlyRequired = snapshots.forSession(session,
+                new SearchTerms(FROM, FROM.plusDays(14), 5, false, false, false, true));
+
+        assertThat(roomIdsOf(onlyRequired)).containsExactly(bigRoom);
+        assertThat(onlyRequired.requiredFeatures()).containsExactly(Feature.LAB);
     }
 
     private static SearchTerms asTimetabled() {
@@ -206,11 +233,16 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
     }
 
     private UUID aSession(int headcount, int alsoElsewhere) {
+        return aSession(headcount, alsoElsewhere, Set.of(), Set.of(), Set.of());
+    }
+
+    private UUID aSession(int headcount, int alsoElsewhere, Set<RoomFeature> inTheBigRoom,
+                          Set<RoomFeature> required, Set<RoomFeature> preferred) {
         UUID instructor = instructors
                 .saveAndFlush(new Instructor("teacher@example.edu", 6)).getId();
         term = terms.saveAndFlush(new Term("Spring 2026", SOFIA, TERM_START, TERM_END)).getId();
         UUID building = buildings.saveAndFlush(new Building("NORTH")).getId();
-        bigRoom = rooms.saveAndFlush(new Room("N-101", building, 40, Set.of())).getId();
+        bigRoom = rooms.saveAndFlush(new Room("N-101", building, 40, inTheBigRoom)).getId();
         smallRoom = rooms.saveAndFlush(new Room("N-102", building, 25, Set.of())).getId();
         for (LocalDate day = TERM_START; !day.isAfter(TERM_END); day = day.plusDays(1)) {
             calendar.save(new AcademicCalendar(term, day,
@@ -231,9 +263,11 @@ class LoosenedSnapshotTest extends AbstractIntegrationTest {
         memberships.flush();
 
         Course course = courses.saveAndFlush(new Course("DB1", "Databases"));
-        UUID series = allSeries.saveAndFlush(new ClassSeries(course.getId(), instructor, term,
+        ClassSeries taught = new ClassSeries(course.getId(), instructor, term,
                 DayOfWeek.TUESDAY, LocalTime.of(10, 0), Duration.ofMinutes(90), bigRoom,
-                new LinkedHashSet<>(Set.of(group.getId())), Set.of())).getId();
+                new LinkedHashSet<>(Set.of(group.getId())), required);
+        taught.prefers(preferred);
+        UUID series = allSeries.saveAndFlush(taught).getId();
         ZonedDateTime start = WELL_AHEAD.atZone(SOFIA);
         return sessions.saveAndFlush(new ClassSession(series, instructor, start,
                 start.plusMinutes(90), null, SessionStatus.SCHEDULED)).getId();

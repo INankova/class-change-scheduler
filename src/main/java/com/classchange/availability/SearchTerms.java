@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 public record SearchTerms(LocalDate from, LocalDate to, int atMostTeachingDays,
                           boolean intoTheEvening, boolean halfLength,
-                          boolean onlyThoseWhoCanCome) {
+                          boolean onlyThoseWhoCanCome, boolean onlyRequiredFeatures) {
 
     public SearchTerms {
         if (atMostTeachingDays < 1) {
@@ -19,6 +19,6 @@ public record SearchTerms(LocalDate from, LocalDate to, int atMostTeachingDays,
     }
 
     public static SearchTerms asTimetabled(LocalDate from, LocalDate to, int atMostTeachingDays) {
-        return new SearchTerms(from, to, atMostTeachingDays, false, false, false);
+        return new SearchTerms(from, to, atMostTeachingDays, false, false, false, false);
     }
 }
