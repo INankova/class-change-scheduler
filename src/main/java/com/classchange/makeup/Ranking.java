@@ -28,7 +28,8 @@ public record Ranking(List<Suggestion> shown, List<Suggestion> all) {
         List<Suggestion> all = new ArrayList<>();
         for (Sitting sitting : sittings) {
             ScoreBreakdown score = ScoreBreakdown.of(snapshot, sitting, policy);
-            all.add(new Suggestion(sitting, score, tierOf(score, policy), relaxations));
+            all.add(new Suggestion(sitting, score, tierOf(score, policy), relaxations,
+                    Attendance.of(snapshot, sitting), snapshot.sessionDuration()));
         }
         all.sort(bestFirst(snapshot));
         return new Ranking(whatToShow(all), all);

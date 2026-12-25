@@ -157,6 +157,19 @@ class TermImporterTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void everyImportedStudentArrivesWithSomethingTheScreenCanShow() {
+        importer.importFrom(FIXTURE);
+
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM student WHERE display_name IS NULL OR display_name = ''",
+                Integer.class)).isZero();
+        assertThat(jdbc.queryForList("SELECT display_name FROM student WHERE email = ?",
+                String.class, "cs-2a-1@example.edu")).containsExactly("CS-2A 1");
+        assertThat(jdbc.queryForList("SELECT display_name FROM student WHERE email = ?",
+                String.class, "sh1-1@example.edu")).containsExactly("CS-3A/EL-STAT 1");
+    }
+
+    @Test
     void importingTwiceLeavesTheSameDatabase() {
         importer.importFrom(FIXTURE);
         List<String> tables = List.of("term", "academic_calendar", "building", "room", "room_feature",

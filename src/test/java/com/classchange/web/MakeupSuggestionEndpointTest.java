@@ -8,6 +8,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -326,6 +327,81 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(roomsIn(rescued)).containsExactly(plainRoom);
+    }
+
+    @Test
+    void aCardCarriesEverythingTheScreenShowsWithoutAskingAgain() throws Exception {
+        UUID announcement = anAnnouncementAwaitingAMakeup();
+
+        String body = mvc.perform(get(url(announcement)).header("X-Instructor-Id", instructor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shown[0].halves[0].roomCode").value("N-101"))
+                .andExpect(jsonPath("$.shown[0].attendance.canAttend").value(3))
+                .andExpect(jsonPath("$.shown[0].attendance.total").value(3))
+                .andExpect(jsonPath("$.shown[0].reasons.length()").value(2))
+                .andExpect(jsonPath("$.shown[0].whoCannotAttend.length()").value(0))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(halfLengthsIn(body)).isNotEmpty().allMatch(Duration.ofMinutes(90)::equals);
+        assertThat(anchorsIn(body)).isNotEmpty().allSatisfy(anchor -> assertThat(anchor.said())
+                .isEqualTo(saidOf(WELL_AHEAD.atZone(SOFIA).toLocalDate(), anchor.date())));
+    }
+
+    @Test
+    void theStudentsWhoCannotComeArriveNamedWithTheClassThatKeepsThemAway() throws Exception {
+        UUID announcement = anAnnouncementWhereTenOfThirtyAreAlwaysElsewhere();
+        jdbc.update("""
+                UPDATE student SET display_name = 'Novak, J.' WHERE id IN
+                    (SELECT student_id FROM group_membership WHERE group_id =
+                        (SELECT id FROM student_group WHERE code = 'CHOIR'))
+                """);
+
+        mvc.perform(get(url(announcement)).header("X-Instructor-Id", instructor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shown[0].attendance.canAttend").value(20))
+                .andExpect(jsonPath("$.shown[0].attendance.total").value(30))
+                .andExpect(jsonPath("$.shown[0].whoCannotAttend.length()").value(10))
+                .andExpect(jsonPath("$.shown[0].whoCannotAttend[0].name").value("Novak, J."))
+                .andExpect(jsonPath("$.shown[0].whoCannotAttend[0].clashesWith[0]")
+                        .value("CHOIR"))
+                .andExpect(jsonPath("$.all[0].whoCannotAttend").doesNotExist());
+    }
+
+    private record Anchor(LocalDate date, String said) {
+    }
+
+    private static List<Duration> halfLengthsIn(String body) {
+        List<Duration> lengths = new java.util.ArrayList<>();
+        java.util.regex.Matcher halves = java.util.regex.Pattern
+                .compile("\"startsAt\":\"(\\d\\d:\\d\\d(:\\d\\d)?)\",\"endsAt\":\"(\\d\\d:\\d\\d(:\\d\\d)?)\"")
+                .matcher(body);
+        while (halves.find()) {
+            lengths.add(Duration.between(LocalTime.parse(halves.group(1)),
+                    LocalTime.parse(halves.group(3))));
+        }
+        return lengths;
+    }
+
+    private static List<Anchor> anchorsIn(String body) {
+        List<Anchor> anchors = new java.util.ArrayList<>();
+        java.util.regex.Matcher said = java.util.regex.Pattern
+                .compile("\"date\":\"(\\d{4}-\\d\\d-\\d\\d)\".*?\"relativeToOriginal\":\"([^\"]+)\"")
+                .matcher(body);
+        while (said.find()) {
+            anchors.add(new Anchor(LocalDate.parse(said.group(1)), said.group(2)));
+        }
+        return anchors;
+    }
+
+    private static String saidOf(LocalDate original, LocalDate candidate) {
+        long days = java.time.temporal.ChronoUnit.DAYS.between(original, candidate);
+        if (days == 0) {
+            return "the same day";
+        }
+        if (Math.abs(days) == 1) {
+            return days > 0 ? "1 day later" : "1 day earlier";
+        }
+        return days > 0 ? days + " days later" : -days + " days earlier";
     }
 
     private static String url(UUID announcement) {

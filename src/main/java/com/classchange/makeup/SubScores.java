@@ -3,6 +3,8 @@ package com.classchange.makeup;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -84,36 +86,35 @@ public final class SubScores {
     }
 
     public static int whoCanCome(AvailabilitySnapshot snapshot, Candidate... sittings) {
-        int keptAway = 0;
-        for (Set<UUID> elsewhere : snapshot.studentMemberships().values()) {
-            if (clashesWithAnyOf(snapshot, elsewhere, sittings)) {
-                keptAway++;
-            }
-        }
-        return snapshot.distinctHeadcount() - keptAway;
+        return snapshot.distinctHeadcount() - keptAwayBy(snapshot, sittings).size();
     }
 
-    private static boolean clashesWithAnyOf(AvailabilitySnapshot snapshot, Set<UUID> groups,
-                                            Candidate... sittings) {
+    public static Map<UUID, Set<UUID>> keptAwayBy(AvailabilitySnapshot snapshot,
+                                                  Candidate... sittings) {
+        Map<UUID, Set<UUID>> keptAway = new LinkedHashMap<>();
+        snapshot.studentMemberships().forEach((student, elsewhere) -> {
+            Set<UUID> clashing = whichOfThemClash(snapshot, elsewhere, sittings);
+            if (!clashing.isEmpty()) {
+                keptAway.put(student, clashing);
+            }
+        });
+        return keptAway;
+    }
+
+    private static Set<UUID> whichOfThemClash(AvailabilitySnapshot snapshot, Set<UUID> groups,
+                                              Candidate... sittings) {
+        Set<UUID> clashing = new LinkedHashSet<>();
         for (Candidate sitting : sittings) {
             int day = snapshot.days().indexOf(sitting.date());
             long during = SlotGrid.run(sitting.startSlot(),
                     SlotGrid.slotsFor(snapshot.sessionDuration()));
-            if (clashes(snapshot, groups, day, during)) {
-                return true;
+            for (UUID group : groups) {
+                if ((snapshot.otherGroupBusy().get(group)[day] & during) != 0L) {
+                    clashing.add(group);
+                }
             }
         }
-        return false;
-    }
-
-    private static boolean clashes(AvailabilitySnapshot snapshot, Set<UUID> groups, int day,
-                                   long during) {
-        for (UUID group : groups) {
-            if ((snapshot.otherGroupBusy().get(group)[day] & during) != 0L) {
-                return true;
-            }
-        }
-        return false;
+        return clashing;
     }
 
     public static double instructorPreference(AvailabilitySnapshot snapshot, Candidate candidate) {

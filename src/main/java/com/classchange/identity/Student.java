@@ -20,11 +20,19 @@ public class Student {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(name = "display_name", nullable = false, length = 128)
+    private String displayName;
+
     protected Student() {
     }
 
     public Student(String email) {
+        this(email, email.split("@")[0]);
+    }
+
+    public Student(String email, String displayName) {
         this.email = email;
+        this.displayName = displayName;
     }
 
     public UUID getId() {
@@ -33,5 +41,9 @@ public class Student {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getDisplayName() {
+        return displayName;
     }
 }

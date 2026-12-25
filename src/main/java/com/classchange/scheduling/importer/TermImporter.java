@@ -273,7 +273,8 @@ public class TermImporter {
         for (int i = 0; i < fixture.shared().size(); i++) {
             TermFixture.SharedSpec shared = fixture.shared().get(i);
             for (int n = 1; n <= shared.count(); n++) {
-                Student student = student("sh" + i + "-" + n + "@example.edu");
+                Student student = student("sh" + i + "-" + n + "@example.edu",
+                        String.join("/", shared.groups()) + " " + n);
                 for (String code : shared.groups()) {
                     join(student, groupsByCode.get(code), term);
                 }
@@ -285,14 +286,16 @@ public class TermImporter {
         for (TermFixture.GroupSpec spec : fixture.groups()) {
             int exclusive = spec.size() - sharedPerGroup.getOrDefault(spec.code(), 0);
             for (int n = 1; n <= exclusive; n++) {
-                Student student = student(spec.code().toLowerCase() + "-" + n + "@example.edu");
+                Student student = student(spec.code().toLowerCase() + "-" + n + "@example.edu",
+                        spec.code() + " " + n);
                 join(student, groupsByCode.get(spec.code()), term);
             }
         }
     }
 
-    private Student student(String email) {
-        return students.findByEmail(email).orElseGet(() -> students.saveAndFlush(new Student(email)));
+    private Student student(String email, String displayName) {
+        return students.findByEmail(email)
+                .orElseGet(() -> students.saveAndFlush(new Student(email, displayName)));
     }
 
     private void join(Student student, StudentGroup group, Term term) {
