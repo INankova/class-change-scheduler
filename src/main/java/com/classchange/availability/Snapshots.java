@@ -106,9 +106,10 @@ public class Snapshots {
             groupSizes.put(affectedGroup.groupId(), affectedGroup.memberCount());
         }
 
-        Map<UUID, Set<UUID>> elsewhere = affected.secondaryGroupsOf(
-                audience.students().stream().map(AffectedStudent::studentId).toList(),
-                groupIds, days.getFirst(), days.getLast());
+        Map<UUID, Set<UUID>> elsewhere = days.isEmpty() ? Map.of()
+                : affected.secondaryGroupsOf(
+                        audience.students().stream().map(AffectedStudent::studentId).toList(),
+                        groupIds, days.getFirst(), days.getLast());
 
         Duration duration = searching.halfLength()
                 ? series.getDuration().dividedBy(2) : series.getDuration();

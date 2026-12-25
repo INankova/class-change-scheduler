@@ -42,6 +42,10 @@ public class StoredCandidate {
     @Id
     private UUID id;
 
+    public UUID getId() {
+        return id;
+    }
+
     @Column(nullable = false)
     private int place;
 

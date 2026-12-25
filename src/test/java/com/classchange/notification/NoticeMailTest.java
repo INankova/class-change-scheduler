@@ -166,6 +166,21 @@ class NoticeMailTest {
     }
 
     @Test
+    void aNoticeThatAlreadyKnowsTheMakeupSaysWhenItIsRatherThanPromisingOne() {
+        NoticePayload bothFacts = new NoticePayload("s1", 1, "DB101", "Databases", "2026-01-13",
+                "10:00", "11:30", "Europe/Sofia", "N-101", "Illness", null, null, true,
+                new NewTime("2026-01-20", "10:00", "11:30", "N-204"));
+
+        NoticeMail mail = NoticeMail.of(LINK, NotificationKind.CANCELLATION, bothFacts);
+
+        assertThat(mail.text()).contains("Tue 13 Jan")
+                .contains("The make-up class is on 2026-01-20 from 10:00 to 11:30 in N-204.")
+                .doesNotContain("announced separately");
+        assertThat(mail.html()).contains("2026-01-20").contains("N-204")
+                .doesNotContain("announced separately");
+    }
+
+    @Test
     void aNoticeWithoutARoomOrAMessageSaysNeitherRatherThanNull() {
         NoticePayload bare = new NoticePayload("s1", 1, "DB101", "Databases", "2026-01-13", "10:00",
                 "11:30", "Europe/Sofia", null, "Illness", null, null, false);

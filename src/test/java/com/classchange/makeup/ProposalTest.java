@@ -27,6 +27,7 @@ import com.classchange.identity.StudentGroupRepository;
 import com.classchange.makeup.proposal.Proposals;
 import com.classchange.makeup.proposal.StoredCandidate;
 import com.classchange.makeup.proposal.StoredProposal;
+import com.classchange.makeup.proposal.UnknownCandidateException;
 import com.classchange.scheduling.Building;
 import com.classchange.scheduling.BuildingRepository;
 import com.classchange.scheduling.ClassSeries;
@@ -127,6 +128,16 @@ class ProposalTest extends AbstractIntegrationTest {
 
         assertThat(proposal.policyVersion()).isEqualTo(3);
         assertThat(proposal.preset()).isEqualTo(Preset.BALANCED);
+    }
+
+    @Test
+    void theProposalItselfRefusesACandidateItDoesNotHold() {
+        StoredProposal proposal = proposals.record(anAnnouncement(), threeSlots(), NOW);
+        UUID stranger = UUID.randomUUID();
+
+        assertThatThrownBy(() -> proposal.confirm(stranger, UUID.randomUUID(), NOW))
+                .isInstanceOf(UnknownCandidateException.class)
+                .hasMessageContaining(stranger.toString());
     }
 
     @Test

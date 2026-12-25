@@ -23,6 +23,9 @@ public class RoomBooking {
     @Column(name = "room_id", nullable = false)
     private UUID roomId;
 
+    @Column(name = "session_id")
+    private UUID sessionId;
+
     @Column(name = "starts_at", nullable = false)
     private Instant startsAt;
 
@@ -44,6 +47,10 @@ public class RoomBooking {
         this.startsAt = startsAt;
         this.endsAt = endsAt;
         this.status = BookingStatus.ACTIVE;
+    }
+
+    public void heldFor(UUID sessionId) {
+        this.sessionId = sessionId;
     }
 
     public void release() {

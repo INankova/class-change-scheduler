@@ -109,6 +109,20 @@ public class AnnouncementService {
         events.publishEvent(describe(announcements.saveAndFlush(waiting), audience, true));
     }
 
+    @Transactional
+    public void makeupConfirmed(UUID announcementId, MovedTo madeUpAt) {
+        ChangeAnnouncement waiting = announcements.findById(announcementId)
+                .orElseThrow(() -> new UnknownAnnouncementException(announcementId));
+        if (waiting.getStatus() != AnnouncementStatus.AWAITING_MAKEUP) {
+            throw new NothingToConfirmException(announcementId, waiting.getStatus());
+        }
+        AffectedAudience audience = affected.forSession(waiting.getSessionId());
+        Instant now = clock.instant();
+        waiting.notified(now, now.plus(UNDO_WINDOW));
+        events.publishEvent(describe(announcements.saveAndFlush(waiting), audience, false,
+                madeUpAt));
+    }
+
     @Transactional(readOnly = true)
     public ChangeAnnouncement mine(UUID announcementId, UUID instructorId) {
         return announcements.findByIdAndActorInstructorId(announcementId, instructorId)
@@ -152,6 +166,11 @@ public class AnnouncementService {
 
     private ChangeAnnounced describe(ChangeAnnouncement announcement, AffectedAudience audience,
                                      boolean makeupToFollow) {
+        return describe(announcement, audience, makeupToFollow, null);
+    }
+
+    private ChangeAnnounced describe(ChangeAnnouncement announcement, AffectedAudience audience,
+                                     boolean makeupToFollow, MovedTo madeUpAt) {
         ScheduledHour hour = sessions.describe(announcement.getSessionId())
                 .orElseThrow(() -> new UnknownSessionException(announcement.getSessionId()));
         ZoneId zone = ZoneId.of(hour.zoneId());
@@ -165,7 +184,7 @@ public class AnnouncementService {
                 audience.students().stream().map(AffectedStudent::studentId).toList(), facts,
                 announcement.getUndoDeadline(),
                 announcements.findBySessionIdOrderByCreatedAt(announcement.getSessionId()).size(),
-                movedTo(announcement, hour, zone), makeupToFollow);
+                movedTo(announcement, hour, zone), makeupToFollow, madeUpAt);
     }
 
     private static void requireItsOwnPayload(AnnounceChange change) {

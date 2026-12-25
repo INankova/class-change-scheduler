@@ -34,6 +34,10 @@ public class StoredProposal {
     @Column(name = "announcement_id", nullable = false)
     private UUID announcementId;
 
+    public UUID getId() {
+        return id;
+    }
+
     @Column(name = "policy_version", nullable = false)
     private int policyVersion;
 
@@ -99,6 +103,39 @@ public class StoredProposal {
 
     public Set<Relaxation> relaxations() {
         return Set.copyOf(relaxations);
+    }
+
+    @Column(name = "confirmed_candidate_id")
+    private UUID confirmedCandidateId;
+
+    @Column(name = "makeup_session_id")
+    private UUID makeupSessionId;
+
+    @Column(name = "confirmed_at")
+    private Instant confirmedAt;
+
+    public void confirm(UUID candidateId, UUID sessionId, Instant at) {
+        if (confirmedCandidateId != null) {
+            throw new AlreadyConfirmedException(id, confirmedCandidateId);
+        }
+        if (candidates.stream().noneMatch(candidate -> candidate.getId().equals(candidateId))) {
+            throw new UnknownCandidateException(id, candidateId);
+        }
+        this.confirmedCandidateId = candidateId;
+        this.makeupSessionId = sessionId;
+        this.confirmedAt = at;
+    }
+
+    public UUID getConfirmedCandidateId() {
+        return confirmedCandidateId;
+    }
+
+    public UUID getMakeupSessionId() {
+        return makeupSessionId;
+    }
+
+    public Instant getConfirmedAt() {
+        return confirmedAt;
     }
 
     public List<StoredCandidate> candidates() {
