@@ -1,9 +1,12 @@
 package com.classchange.notification;
 
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import com.classchange.identity.Student;
@@ -27,24 +30,60 @@ public class AnnouncementDelivery {
 
     @Transactional(readOnly = true)
     public DeliveryReport of(UUID announcementId) {
-        List<Notification> told = notices.findByAnnouncementIdOrderByCreatedAt(announcementId)
-                .stream()
+        List<Notification> told = standing(
+                notices.findByAnnouncementIdOrderByCreatedAt(announcementId));
+        DeliveryTally tally = tally(told, List.of(announcementId)).get(announcementId);
+
+        return new DeliveryReport(tally.notified(), tally.read(), tally.acknowledged(),
+                tally.emailFailed(), tally.emailNotSent(), stillUnread(told));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, DeliveryTally> tallies(Collection<UUID> announcementIds) {
+        if (announcementIds.isEmpty()) {
+            return Map.of();
+        }
+        return tally(standing(notices.findByAnnouncementIdInOrderByCreatedAt(announcementIds)),
+                announcementIds);
+    }
+
+    private Map<UUID, DeliveryTally> tally(List<Notification> told, Collection<UUID> announcements) {
+        Map<UUID, UUID> announcementOf = told.stream()
+                .collect(Collectors.toMap(Notification::getId, Notification::getAnnouncementId));
+        Map<UUID, Integer> failed = new HashMap<>();
+        Map<UUID, Integer> dead = new HashMap<>();
+        deliveries.findByNotificationIdInAndChannel(announcementOf.keySet(), DeliveryChannel.EMAIL)
+                .forEach(delivery -> {
+                    UUID announcement = announcementOf.get(delivery.getNotificationId());
+                    if (failed(delivery)) {
+                        failed.merge(announcement, 1, Integer::sum);
+                    } else if (knownToBeDead(delivery)) {
+                        dead.merge(announcement, 1, Integer::sum);
+                    }
+                });
+
+        Map<UUID, List<Notification>> byAnnouncement = told.stream()
+                .collect(Collectors.groupingBy(Notification::getAnnouncementId));
+        Map<UUID, DeliveryTally> tallies = new HashMap<>();
+        announcements.forEach(announcement -> {
+            List<Notification> its = byAnnouncement.getOrDefault(announcement, List.of());
+            tallies.put(announcement, new DeliveryTally(its.size(),
+                    howMany(its, notice -> notice.getReadAt() != null),
+                    howMany(its, notice -> notice.getAcknowledgedAt() != null),
+                    failed.getOrDefault(announcement, 0),
+                    dead.getOrDefault(announcement, 0)));
+        });
+        return Map.copyOf(tallies);
+    }
+
+    private static List<Notification> standing(List<Notification> notices) {
+        return notices.stream()
                 .filter(notice -> notice.getRecipientStudentId() != null)
                 .filter(notice -> notice.getWithdrawnAt() == null)
                 .toList();
-        List<NotificationDelivery> emails = deliveries.findByNotificationIdInAndChannel(
-                told.stream().map(Notification::getId).toList(), DeliveryChannel.EMAIL);
-
-        return new DeliveryReport(told.size(),
-                howMany(told, notice -> notice.getReadAt() != null),
-                howMany(told, notice -> notice.getAcknowledgedAt() != null),
-                (int) emails.stream().filter(AnnouncementDelivery::failed).count(),
-                (int) emails.stream().filter(AnnouncementDelivery::knownToBeDead).count(),
-                stillUnread(told));
     }
 
-    private static int howMany(List<Notification> told,
-                               java.util.function.Predicate<Notification> what) {
+    private static int howMany(List<Notification> told, Predicate<Notification> what) {
         return (int) told.stream().filter(what).count();
     }
 

@@ -1,6 +1,7 @@
 package com.classchange.announcement;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -10,6 +11,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ChangeAnnouncementRepository extends JpaRepository<ChangeAnnouncement, UUID> {
 
     List<ChangeAnnouncement> findBySessionIdOrderByCreatedAt(UUID sessionId);
+
+    List<ChangeAnnouncement> findBySessionIdInOrderByCreatedAt(Collection<UUID> sessionIds);
 
     Optional<ChangeAnnouncement> findByIdAndActorInstructorId(UUID announcementId,
                                                              UUID actorInstructorId);

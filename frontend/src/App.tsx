@@ -3,6 +3,7 @@ import RequiresAccess from "./access/RequiresAccess";
 import SignIn from "./access/SignIn";
 import InstructorWeek from "./screens/InstructorWeek";
 import MakeUp from "./screens/MakeUp";
+import ReportChange from "./screens/ReportChange";
 import StudentInbox from "./screens/StudentInbox";
 import { useAccess } from "./access/access";
 
@@ -21,6 +22,7 @@ export default function App() {
       <Route path="/sign-in" element={<SignIn />} />
       <Route element={<RequiresAccess role="instructor" />}>
         <Route path="/week" element={<InstructorWeek />} />
+        <Route path="/sessions/:sessionId/report" element={<ReportChange />} />
         <Route path="/announcements/:announcementId/make-up" element={<MakeUp />} />
       </Route>
       <Route element={<RequiresAccess role="student" />}>

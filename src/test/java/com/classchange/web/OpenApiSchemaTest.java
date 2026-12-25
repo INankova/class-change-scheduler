@@ -43,9 +43,7 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
         assertThat(api.at("/paths").fieldNames()).toIterable()
                 .contains("/api/announcements/{announcementId}/makeup-suggestions");
         assertThat(api.at("/components/schemas").fieldNames()).toIterable()
-                .contains("SuggestedSlot", "AttendanceSummary", "WhoCannotAttend");
-
-        Files.createDirectories(WRITTEN_TO.getParent());
-        Files.writeString(WRITTEN_TO, schema);
+                .contains("SuggestedSlot", "AttendanceSummary", "WhoCannotAttend",
+                        "WeekSession", "Change", "Notified");
     }
 }
