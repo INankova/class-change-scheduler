@@ -230,6 +230,73 @@ class AnnouncementEndpointTest extends AbstractIntegrationTest {
                 """.formatted(sessionId);
     }
 
+    @Test
+    void aMoveCarriesTheTimeItMovesTo() throws Exception {
+        UUID session = aSessionWith(2);
+
+        mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"RESCHEDULE","sessionId":"%s","reason":"Travel",
+                                 "newStartsAt":"2026-04-16T07:00:00Z","requestMakeup":false,
+                                 "overrideShortNotice":false}
+                                """.formatted(session)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("RESCHEDULE"))
+                .andExpect(jsonPath("$.status").value("NOTIFIED"));
+    }
+
+    @Test
+    void aMoveWithNowhereToMoveToIsRefusedWithTheReasonInWords() throws Exception {
+        UUID session = aSessionWith(2);
+
+        mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"RESCHEDULE","sessionId":"%s","reason":"Travel",
+                                 "requestMakeup":false,"overrideShortNotice":false}
+                                """.formatted(session)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("a reschedule needs a new time to move to"));
+    }
+
+    @Test
+    void anAbsenceCanNameTheColleagueTakingTheClass() throws Exception {
+        UUID session = aSessionWith(2);
+        UUID cover = UUID.randomUUID();
+
+        String announcement = mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"ABSENCE","sessionId":"%s","reason":"Illness",
+                                 "coverInstructorId":"%s","requestMakeup":false,
+                                 "overrideShortNotice":false}
+                                """.formatted(session, cover)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("ABSENCE"))
+                .andReturn().getResponse().getContentAsString();
+
+        String id = com.jayway.jsonpath.JsonPath.read(announcement, "$.id");
+        assertThat(jdbc.queryForObject("""
+                SELECT cover_instructor_id FROM change_announcement WHERE id = ?::uuid
+                """, UUID.class, id)).isEqualTo(cover);
+    }
+
+    @Test
+    void aSessionThatIsNotThereIsStillNotFoundRatherThanABadRequest() throws Exception {
+        mvc.perform(post("/api/announcements")
+                        .header("X-Instructor-Id", INSTRUCTOR)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"CANCELLATION","sessionId":"%s","reason":"Illness",
+                                 "requestMakeup":false,"overrideShortNotice":false}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isNotFound());
+    }
+
     private String announce(UUID session) throws Exception {
         String body = mvc.perform(post("/api/announcements")
                         .header("X-Instructor-Id", INSTRUCTOR)

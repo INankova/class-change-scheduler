@@ -52,3 +52,18 @@ export type WeekDay = Instead<AlwaysSent<Schemas["WeekDay"]>, {
 export type WeekResponse = Instead<AlwaysSent<Schemas["WeekResponse"]>, {
   days: WeekDay[];
 }>;
+
+export type AffectedGroup = AlwaysSent<Schemas["AffectedGroup"]>;
+
+export type AffectedStudents = Instead<AlwaysSent<Schemas["AffectedStudentsResponse"]>, {
+  groups: AffectedGroup[];
+}>;
+
+export type AnnouncementMade = AlwaysSent<Schemas["AnnouncementResponse"]>;
+
+export type AnnounceChange = Instead<Schemas["AnnounceChangeRequest"], {
+  type: ChangeType;
+  sessionId: string;
+  requestMakeup: boolean;
+  overrideShortNotice: boolean;
+}>;

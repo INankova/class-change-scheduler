@@ -42,8 +42,11 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
         JsonNode api = new ObjectMapper().readTree(schema);
         assertThat(api.at("/paths").fieldNames()).toIterable()
                 .contains("/api/announcements/{announcementId}/makeup-suggestions");
+        assertThat(api.at("/paths").fieldNames()).toIterable()
+                .contains("/api/sessions/{sessionId}", "/api/instructors/me/awaiting-makeup");
         assertThat(api.at("/components/schemas").fieldNames()).toIterable()
                 .contains("SuggestedSlot", "AttendanceSummary", "WhoCannotAttend",
-                        "WeekSession", "Change", "Notified");
+                        "WeekSession", "Change", "Notified", "AnnounceChangeRequest",
+                        "AffectedStudentsResponse");
     }
 }

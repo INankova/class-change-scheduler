@@ -40,6 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -306,6 +307,73 @@ class InstructorWeekTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.days[1].sessions[0].change.awaitingMakeup").value(true));
     }
 
+    @Test
+    void oneSessionCanBeReadOnItsOwnSoTheFormOpensFromItsAddress() throws Exception {
+        UUID session = aSessionWithStudents(2);
+
+        mvc.perform(get("/api/sessions/{id}", session).header(INSTRUCTOR_HEADER, instructor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(session.toString()))
+                .andExpect(jsonPath("$.courseCode").value("DB101"))
+                .andExpect(jsonPath("$.courseTitle").value("Databases"))
+                .andExpect(jsonPath("$.localDate").value("2026-04-14"))
+                .andExpect(jsonPath("$.localStartTime").value("10:00"))
+                .andExpect(jsonPath("$.localEndTime").value("11:30"))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.change").doesNotExist());
+    }
+
+    @Test
+    void oneSessionReadsTheSameWhetherItComesAloneOrInTheWeek() throws Exception {
+        UUID session = aSessionWithStudents(2);
+        announce(session);
+
+        String alone = mvc.perform(get("/api/sessions/{id}", session)
+                        .header(INSTRUCTOR_HEADER, instructor))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String inTheWeek = com.jayway.jsonpath.JsonPath.parse(
+                        mvc.perform(get(WEEK).param("from", "2026-04-13")
+                                        .header(INSTRUCTOR_HEADER, instructor))
+                                .andReturn().getResponse().getContentAsString())
+                .read("$.days[1].sessions[0]").toString();
+
+        assertThat(com.jayway.jsonpath.JsonPath.parse(alone).json().toString())
+                .isEqualTo(inTheWeek);
+    }
+
+    @Test
+    void anotherInstructorsSessionIsNotThereToRead() throws Exception {
+        UUID session = aSessionWithStudents(2);
+
+        mvc.perform(get("/api/sessions/{id}", session)
+                        .header(INSTRUCTOR_HEADER, anotherInstructor))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theCancellationsStillWaitingForAMakeupAreListedOnTheirOwn() throws Exception {
+        UUID waiting = aSessionWithStudents(2);
+        announceAskingForAMakeup(waiting);
+        UUID settled = scheduledOn(LocalDate.of(2026, 4, 21));
+        announce(settled);
+
+        mvc.perform(get("/api/instructors/me/awaiting-makeup")
+                        .header(INSTRUCTOR_HEADER, instructor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(waiting.toString()))
+                .andExpect(jsonPath("$[0].change.awaitingMakeup").value(true));
+    }
+
+    @Test
+    void nothingWaitingAnswersAnEmptyListRatherThanNothing() throws Exception {
+        mvc.perform(get("/api/instructors/me/awaiting-makeup")
+                        .header(INSTRUCTOR_HEADER, instructor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     private UUID aSessionWithStudents(int studentCount) {
         Term term = terms.saveAndFlush(new Term("Spring 2026", SOFIA,
                 LocalDate.of(2026, 2, 16), LocalDate.of(2026, 6, 5)));
@@ -386,6 +454,12 @@ class InstructorWeekTest extends AbstractIntegrationTest {
         seriesId = allSeries.saveAndFlush(new ClassSeries(course.getId(), instructor, term.getId(),
                 DayOfWeek.TUESDAY, LocalTime.of(10, 0), Duration.ofMinutes(90), roomId,
                 Set.of(UUID.randomUUID()), Set.of())).getId();
+    }
+
+    private UUID scheduledOn(LocalDate date) {
+        ZonedDateTime start = ZonedDateTime.of(date, LocalTime.of(10, 0), SOFIA);
+        return sessions.saveAndFlush(new ClassSession(seriesId, instructor, start,
+                start.plusMinutes(90), null, SessionStatus.SCHEDULED)).getId();
     }
 
     private void scheduledAt(LocalDate date, LocalTime time) {

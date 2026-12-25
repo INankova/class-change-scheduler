@@ -14,6 +14,9 @@ public interface ChangeAnnouncementRepository extends JpaRepository<ChangeAnnoun
 
     List<ChangeAnnouncement> findBySessionIdInOrderByCreatedAt(Collection<UUID> sessionIds);
 
+    List<ChangeAnnouncement> findByActorInstructorIdAndStatusOrderByCreatedAt(
+            UUID actorInstructorId, AnnouncementStatus status);
+
     Optional<ChangeAnnouncement> findByIdAndActorInstructorId(UUID announcementId,
                                                              UUID actorInstructorId);
 

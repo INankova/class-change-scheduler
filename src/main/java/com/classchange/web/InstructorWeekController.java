@@ -7,6 +7,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.classchange.announcement.AnnouncementStatus;
+import com.classchange.announcement.ChangeAnnouncement;
+import com.classchange.announcement.ChangeAnnouncementRepository;
 import com.classchange.scheduling.ClassSessionRepository;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,11 +25,25 @@ class InstructorWeekController {
     private static final int DAYS_IN_A_WEEK = 7;
 
     private final ClassSessionRepository sessions;
+    private final ChangeAnnouncementRepository announcements;
     private final WeekView view;
 
-    InstructorWeekController(ClassSessionRepository sessions, WeekView view) {
+    InstructorWeekController(ClassSessionRepository sessions,
+                             ChangeAnnouncementRepository announcements, WeekView view) {
         this.sessions = sessions;
+        this.announcements = announcements;
         this.view = view;
+    }
+
+    @GetMapping("/awaiting-makeup")
+    List<WeekSession> awaitingMakeup(@RequestHeader("X-Instructor-Id") UUID instructorId) {
+        List<UUID> cancelled = announcements
+                .findByActorInstructorIdAndStatusOrderByCreatedAt(instructorId,
+                        AnnouncementStatus.AWAITING_MAKEUP)
+                .stream()
+                .map(ChangeAnnouncement::getSessionId)
+                .toList();
+        return cancelled.isEmpty() ? List.of() : view.of(sessions.describeAll(cancelled));
     }
 
     @GetMapping("/week")
