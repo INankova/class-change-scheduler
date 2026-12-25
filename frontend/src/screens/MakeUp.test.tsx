@@ -8,8 +8,8 @@ import { aSlot, anAnswerWith } from "../test/aSlot";
 
 const FIRST = "aaaaaaaa-0000-0000-0000-000000000001";
 const SECOND = "aaaaaaaa-0000-0000-0000-000000000002";
-const ON_THE_THIRD = "2026-03-03 10:00:00–11:30:00 · N-101";
-const ON_THE_FIFTH = "2026-03-05 10:00:00–11:30:00 · N-101";
+const ON_THE_THIRD = "Tue 3, 10:00–11:30 · N-101 · 2 days later";
+const ON_THE_FIFTH = "Thu 5, 10:00–11:30 · N-101 · 2 days later";
 
 function Address() {
   return <output data-testid="address">{useLocation().search}</output>;
@@ -46,7 +46,7 @@ function answered() {
 }
 
 async function chosen(): Promise<HTMLElement> {
-  return waitFor(() => screen.getByRole("button", { current: true }));
+  return waitFor(() => screen.getByRole("option", { selected: true }));
 }
 
 describe("the slot the instructor is looking at", () => {
@@ -63,14 +63,14 @@ describe("the slot the instructor is looking at", () => {
     await userEvent.click(await screen.findByText(ON_THE_FIFTH));
 
     expect(screen.getByTestId("address")).toHaveTextContent(`candidate=${SECOND}`);
-    expect(await chosen()).toHaveTextContent("2026-03-05");
+    expect(await chosen()).toHaveTextContent("Thu 5, 10:00–11:30");
   });
 
   it("comes back out of the address when that address is opened again", async () => {
     answered();
     at(`?candidate=${SECOND}`);
 
-    expect(await chosen()).toHaveTextContent("2026-03-05");
+    expect(await chosen()).toHaveTextContent("Thu 5, 10:00–11:30");
   });
 
   it("goes back to the previous slot, not to the previous screen", async () => {
@@ -78,17 +78,17 @@ describe("the slot the instructor is looking at", () => {
     at("");
 
     await userEvent.click(await screen.findByText(ON_THE_THIRD));
-    expect(await chosen()).toHaveTextContent("2026-03-03");
+    expect(await chosen()).toHaveTextContent("Tue 3, 10:00–11:30");
 
     await userEvent.click(screen.getByText(ON_THE_FIFTH));
-    expect(await chosen()).toHaveTextContent("2026-03-05");
+    expect(await chosen()).toHaveTextContent("Thu 5, 10:00–11:30");
 
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
 
     await waitFor(() => {
       expect(screen.getByTestId("address")).toHaveTextContent(`candidate=${FIRST}`);
     });
-    expect(await chosen()).toHaveTextContent("2026-03-03");
+    expect(await chosen()).toHaveTextContent("Tue 3, 10:00–11:30");
   });
 
   it("asks the server once per preset and keeps each answer apart", async () => {
@@ -120,7 +120,7 @@ describe("the slot the instructor is looking at", () => {
     await userEvent.click(screen.getByRole("button", { name: "soonest possible" }));
 
     await waitFor(() => {
-      expect(screen.queryByRole("button", { current: true })).toBeNull();
+      expect(screen.queryByRole("option", { selected: true })).toBeNull();
     });
   });
 });

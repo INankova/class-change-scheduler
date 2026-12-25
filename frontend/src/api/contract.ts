@@ -19,7 +19,17 @@ export type SuggestedSlot = AlwaysSent<Schemas["SuggestedSlot"]>;
 
 export type RankedSlot = AlwaysSent<Schemas["RankedSlot"]>;
 
-export type SuggestionsResponse = AlwaysSent<Schemas["SuggestionsResponse"]>;
+export type Relaxed = AlwaysSent<Schemas["Relaxed"]>;
+
+export type BlockingDetail = AlwaysSent<Schemas["BlockingDetail"]>;
+
+export type LimitingFactor = AlwaysSent<Schemas["LimitingFactor"]>;
+
+export type WhatBlockedIt = AlwaysSent<Schemas["WhatBlockedIt"]>;
+
+export type SuggestionsResponse = Instead<AlwaysSent<Schemas["SuggestionsResponse"]>, {
+  limitingFactor: LimitingFactor | null;
+}>;
 
 export type Preset = SuggestedSlot["preset"];
 

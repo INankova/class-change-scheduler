@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.classchange.availability.SlotGrid;
 import com.classchange.identity.Student;
@@ -40,6 +41,7 @@ import com.classchange.scheduling.ClassSessionRepository;
 import com.classchange.scheduling.Room;
 import com.classchange.scheduling.RoomRepository;
 import com.classchange.scheduling.UnknownSessionException;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -82,32 +84,58 @@ class SuggestionView {
         for (Suggestion suggestion : found.ranking().all()) {
             all.add(row(suggestion, proposed.idOf(suggestion.sitting()), origin, roomCodes));
         }
-        return new SuggestionsResponse(shown, all, found.applied(), null, List.of());
+        return new SuggestionsResponse(shown, all, relaxed(found.applied()), null, List.of());
     }
 
-    private static SuggestionsResponse nothing(Outcome.NothingFound nothing) {
+    private SuggestionsResponse nothing(Outcome.NothingFound nothing) {
         List<WhatBlockedIt> blocked = new ArrayList<>();
         for (NearMiss miss : nothing.nearMisses()) {
             blocked.add(new WhatBlockedIt(miss.date(), SlotGrid.timeOf(miss.startSlot()),
-                    blocking(miss.blockedBy())));
+                    named(blocking(miss.blockedBy()))));
         }
-        return new SuggestionsResponse(List.of(), List.of(), nothing.everythingTried(),
+        return new SuggestionsResponse(List.of(), List.of(), relaxed(nothing.everythingTried()),
                 explain(nothing.why()), blocked);
     }
 
     static List<BlockingDetail> blocking(List<Obstacle> obstacles) {
         List<BlockingDetail> details = new ArrayList<>();
         for (Obstacle obstacle : obstacles) {
-            details.add(new BlockingDetail(obstacle.kind(), obstacle.what()));
+            details.add(new BlockingDetail(obstacle.kind(), said(obstacle.kind()), List.of(),
+                    obstacle.what()));
         }
         return details;
     }
 
+    List<BlockingDetail> named(List<BlockingDetail> details) {
+        Set<UUID> mentioned = new LinkedHashSet<>();
+        details.forEach(detail -> mentioned.addAll(detail.what()));
+        if (mentioned.isEmpty()) {
+            return details;
+        }
+        Map<UUID, String> codes = new LinkedHashMap<>();
+        for (StudentGroup group : groups.findAllById(mentioned)) {
+            codes.put(group.getId(), group.getCode());
+        }
+        for (Room room : rooms.findAllById(mentioned)) {
+            codes.put(room.getId(), room.getCode());
+        }
+        return details.stream()
+                .map(detail -> new BlockingDetail(detail.kind(), detail.said(),
+                        detail.what().stream().map(codes::get).filter(Objects::nonNull).sorted()
+                                .toList(),
+                        detail.what()))
+                .toList();
+    }
+
     private static LimitingFactor explain(Why why) {
         return switch (why) {
-            case Why.OneThing(Blocker blocker, int frees) ->
-                    new LimitingFactor(Set.of(blocker), frees);
-            case Why.SeveralThings(Set<Blocker> each) -> new LimitingFactor(each, 0);
+            case Why.OneThing(Blocker blocker, int frees) -> new LimitingFactor(Set.of(blocker),
+                    "One thing is in the way: " + said(blocker)
+                    + ". Relaxing it would free " + frees
+                    + (frees == 1 ? " slot." : " slots."), frees);
+            case Why.SeveralThings(Set<Blocker> each) -> new LimitingFactor(each,
+                    "Several things are in the way at once: " + each.stream().sorted()
+                            .map(SuggestionView::said).collect(Collectors.joining("; ")) + ".", 0);
         };
     }
 
@@ -154,7 +182,7 @@ class SuggestionView {
                 new AttendanceSummary(attendance.canCome(), attendance.headcount()),
                 reasons(suggestion, origin), suggestion.score().total(),
                 suggestion.score().raw(), suggestion.score().policyVersion(),
-                suggestion.score().preset(), suggestion.relaxations());
+                suggestion.score().preset(), relaxed(suggestion.relaxations()));
     }
 
     private static List<Candidate> halvesOf(Sitting sitting) {
@@ -238,6 +266,34 @@ class SuggestionView {
         };
     }
 
+    private static String said(Relaxation relaxation) {
+        return switch (relaxation) {
+            case LONGER_WINDOW -> "looked further ahead than usual";
+            case LATER_TEACHING_HOURS -> "allowed later teaching hours";
+            case LOWER_ATTENDANCE_FLOOR -> "accepted that fewer students can attend";
+            case CAPACITY_FOR_THOSE_WHO_CAN_COME -> "sized the room for those who can come";
+            case ONLY_REQUIRED_FEATURES -> "dropped the nice-to-have room features";
+            case TWO_HALF_SESSIONS -> "split the class into two halves";
+        };
+    }
+
+    private static String said(Blocker blocker) {
+        return switch (blocker) {
+            case PERIOD_BOUNDARY -> "outside the teaching period";
+            case INSTRUCTOR -> "you are teaching something else";
+            case GROUPS -> "the groups are in another class";
+            case ROOM -> "no room of the right size is free";
+            case NOTICE -> "too little notice for the students";
+        };
+    }
+
+    private static List<Relaxed> relaxed(Set<Relaxation> relaxations) {
+        return relaxations.stream()
+                .sorted()
+                .map(relaxation -> new Relaxed(relaxation, said(relaxation)))
+                .toList();
+    }
+
     private static boolean inTheUsualRoom(Suggestion suggestion, Origin origin) {
         return origin.usualRoomId() != null && halvesOf(suggestion.sitting()).stream()
                 .allMatch(half -> origin.usualRoomId().equals(half.roomId()));
@@ -246,7 +302,8 @@ class SuggestionView {
     private record Origin(LocalDate date, UUID usualRoomId) {
     }
 
-    record Half(LocalDate date, LocalTime startsAt, LocalTime endsAt, UUID roomId,
+    record Half(LocalDate date, @JsonFormat(pattern = "HH:mm") LocalTime startsAt,
+                @JsonFormat(pattern = "HH:mm") LocalTime endsAt, UUID roomId,
                 String roomCode) {
     }
 
@@ -259,27 +316,31 @@ class SuggestionView {
     record RankedSlot(UUID candidateId, List<Half> halves, Tier tier,
                       String relativeToOriginal, AttendanceSummary attendance,
                       List<String> reasons, double total, Map<Criterion, Double> breakdown,
-                      int policyVersion, Preset preset, Set<Relaxation> relaxations) {
+                      int policyVersion, Preset preset, List<Relaxed> relaxations) {
     }
 
     record SuggestedSlot(UUID candidateId, List<Half> halves, Tier tier,
                          String relativeToOriginal, AttendanceSummary attendance,
                          List<String> reasons, List<WhoCannotAttend> whoCannotAttend,
                          double total, Map<Criterion, Double> breakdown, int policyVersion,
-                         Preset preset, Set<Relaxation> relaxations) {
+                         Preset preset, List<Relaxed> relaxations) {
     }
 
-    record BlockingDetail(Blocker kind, Set<UUID> what) {
+    record Relaxed(Relaxation kind, String said) {
     }
 
-    record WhatBlockedIt(LocalDate date, LocalTime startsAt, List<BlockingDetail> blockedBy) {
+    record BlockingDetail(Blocker kind, String said, List<String> names, Set<UUID> what) {
     }
 
-    record LimitingFactor(Set<Blocker> blockers, int slotsItWouldFree) {
+    record WhatBlockedIt(LocalDate date, @JsonFormat(pattern = "HH:mm") LocalTime startsAt,
+                         List<BlockingDetail> blockedBy) {
+    }
+
+    record LimitingFactor(Set<Blocker> blockers, String said, int slotsItWouldFree) {
     }
 
     record SuggestionsResponse(List<SuggestedSlot> shown, List<RankedSlot> all,
-                               Set<Relaxation> relaxationsApplied, LimitingFactor limitingFactor,
+                               List<Relaxed> relaxationsApplied, LimitingFactor limitingFactor,
                                List<WhatBlockedIt> nearMisses) {
     }
 }
