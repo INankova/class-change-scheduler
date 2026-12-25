@@ -42,3 +42,16 @@ export function aWeekOf(...sessions: WeekSession[]): WeekResponse {
   });
   return { from: MONDAY, to: days[6]?.date ?? MONDAY, days };
 }
+
+export function anAudience(distinctCount: number, ...codes: string[]) {
+  return {
+    sessionId: "aaaaaaaa-0000-0000-0000-000000000010",
+    on: "2026-04-14",
+    groups: codes.map((code, n) => ({
+      groupId: `cccccccc-0000-0000-0000-00000000000${String(n)}`,
+      code,
+      memberCount: distinctCount,
+    })),
+    distinctCount,
+  };
+}

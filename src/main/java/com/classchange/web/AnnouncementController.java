@@ -41,9 +41,10 @@ class AnnouncementController {
     @ResponseStatus(HttpStatus.CREATED)
     AnnouncementResponse announce(@RequestHeader("X-Instructor-Id") UUID instructorId,
                                   @RequestBody AnnounceChangeRequest body) {
-        ChangeAnnouncement announcement = announcements.announce(AnnounceChange.of(body.type(),
-                body.sessionId(), instructorId, body.reason(), body.message(), body.requestMakeup(),
-                body.overrideShortNotice()));
+        ChangeAnnouncement announcement = announcements.announce(new AnnounceChange(body.type(),
+                body.sessionId(), instructorId, body.reason(), body.message(),
+                body.requestMakeup(), body.overrideShortNotice(), body.coverInstructorId(),
+                body.newStartsAt(), body.newRoomId(), body.originSessionId()));
         return new AnnouncementResponse(announcement.getId(), announcement.getType(),
                 announcement.getSessionId(), announcement.getStatus(),
                 announcement.getAffectedStudentCount(), announcement.getCreatedAt(),
@@ -65,6 +66,12 @@ class AnnouncementController {
         return new DeliveryResponse(announcement.getNotifiedAt(), report.notified(), report.read(),
                 report.acknowledged(), report.emailFailed(), report.emailNotSent(),
                 report.unread());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    Refusal incomplete(IllegalArgumentException e) {
+        return new Refusal(e.getMessage());
     }
 
     @ExceptionHandler({ UnknownSessionException.class, UnknownAnnouncementException.class })

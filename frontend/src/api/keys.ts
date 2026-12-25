@@ -10,6 +10,15 @@ export const cacheKeys = {
   delivery: (announcementId: string) =>
     ["announcement", announcementId, "delivery"] as const,
 
+  session: (sessionId: string) =>
+    ["session", sessionId] as const,
+
+  affected: (sessionId: string) =>
+    ["session", sessionId, "affected"] as const,
+
+  awaitingMakeup: (instructorId: string) =>
+    ["awaiting-makeup", instructorId] as const,
+
   inbox: (studentId: string, page: number) =>
     ["inbox", studentId, page] as const,
 };
