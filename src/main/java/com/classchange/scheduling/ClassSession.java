@@ -78,6 +78,18 @@ public class ClassSession {
         this.status = status;
     }
 
+    public static ClassSession makeupOf(UUID originSessionId, UUID seriesId, UUID instructorId,
+                                        ZonedDateTime start, ZonedDateTime end,
+                                        UUID roomBookingId) {
+        if (originSessionId == null) {
+            throw new IllegalArgumentException("a make-up session must say what it makes up for");
+        }
+        ClassSession makeup = new ClassSession(seriesId, instructorId, start, end, roomBookingId,
+                SessionStatus.MAKEUP);
+        makeup.originSessionId = originSessionId;
+        return makeup;
+    }
+
     public ZonedDateTime getStart() {
         return startsAt.atZone(ZoneId.of(zoneId));
     }

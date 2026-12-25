@@ -135,10 +135,13 @@ class NotificationWriter {
     }
 
     private NewTime moved(ChangeAnnounced announced) {
-        MovedTo moved = announced.movedTo();
-        return moved == null ? null : new NewTime(moved.localDate().toString(),
-                moved.localStartTime().toString(), moved.localEndTime().toString(),
-                moved.roomCode());
+        return asNewTime(announced.movedTo());
+    }
+
+    private static NewTime asNewTime(MovedTo when) {
+        return when == null ? null : new NewTime(when.localDate().toString(),
+                when.localStartTime().toString(), when.localEndTime().toString(),
+                when.roomCode());
     }
 
     private String render(ChangeAnnounced announced) {
@@ -148,6 +151,6 @@ class NotificationWriter {
                 facts.localDate().toString(), facts.localStartTime().toString(),
                 facts.localEndTime().toString(), facts.zoneId(), facts.roomCode(),
                 announced.reason(), announced.instructorMessage(), moved(announced),
-                announced.makeupToFollow()));
+                announced.makeupToFollow(), asNewTime(announced.madeUpAt())));
     }
 }

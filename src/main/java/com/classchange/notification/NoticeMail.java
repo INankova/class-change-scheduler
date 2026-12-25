@@ -151,12 +151,25 @@ record NoticeMail(String subject, String text, String html) {
     }
 
     private static String promise(NoticePayload facts) {
+        if (facts.madeUpAt() != null) {
+            NewTime makeup = facts.madeUpAt();
+            return "The make-up class is on " + makeup.localDate() + " from "
+                    + makeup.localStartTime() + " to " + makeup.localEndTime()
+                    + " in " + makeup.roomCode() + ".\n";
+        }
         return facts.makeupToFollow()
                 ? "A make-up class will be announced separately.\n"
                 : "";
     }
 
     private static String promiseHtml(NoticePayload facts) {
+        if (facts.madeUpAt() != null) {
+            NewTime makeup = facts.madeUpAt();
+            return "<p>The make-up class is on " + Html.escape(makeup.localDate())
+                    + " from " + Html.escape(makeup.localStartTime()) + " to "
+                    + Html.escape(makeup.localEndTime()) + " in "
+                    + Html.escape(makeup.roomCode()) + ".</p>\n";
+        }
         return facts.makeupToFollow()
                 ? "<p>A make-up class will be announced separately.</p>\n"
                 : "";

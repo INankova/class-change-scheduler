@@ -22,6 +22,14 @@ public class Proposals {
         return stored.saveAndFlush(new StoredProposal(announcementId, found, generatedAt));
     }
 
+    @Transactional
+    public void confirm(UUID proposalId, UUID candidateId, UUID sessionId, Instant at) {
+        StoredProposal proposal = stored.findById(proposalId)
+                .orElseThrow(() -> new UnknownCandidateException(proposalId, candidateId));
+        proposal.confirm(candidateId, sessionId, at);
+        stored.saveAndFlush(proposal);
+    }
+
     @Transactional(readOnly = true)
     public Optional<StoredProposal> mostRecentFor(UUID announcementId) {
         return stored.findFirstByAnnouncementIdOrderByGeneratedAtDesc(announcementId);

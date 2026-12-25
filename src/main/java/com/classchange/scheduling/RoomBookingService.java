@@ -30,6 +30,14 @@ public class RoomBookingService {
     }
 
     @Transactional
+    public void heldFor(UUID bookingId, UUID sessionId) {
+        RoomBooking booking = bookings.findById(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("no booking " + bookingId));
+        booking.heldFor(sessionId);
+        bookings.saveAndFlush(booking);
+    }
+
+    @Transactional
     public void release(UUID bookingId) {
         RoomBooking booking = bookings.findById(bookingId)
                 .orElseThrow(() -> new IllegalArgumentException("no booking " + bookingId));
