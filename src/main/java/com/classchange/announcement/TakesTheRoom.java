@@ -68,15 +68,16 @@ public class TakesTheRoom {
                 .atZone(chosen.campusZone());
         ZonedDateTime ends = starts.plus(series.getDuration());
         RoomBooking booking;
+        ClassSession makeup;
         try {
             booking = bookings.book(chosen.roomId(), starts.toInstant(), ends.toInstant());
+            makeup = sessions.saveAndFlush(ClassSession.makeupOf(origin.getId(),
+                    series.getId(), origin.getInstructorId(), starts, ends, booking.getId()));
+            bookings.heldFor(booking.getId(), makeup.getId());
         } catch (RoomUnavailableException e) {
             throw new StaleProposalException(announcementId, chosen.candidateId(),
                     List.of(new Obstacle(Blocker.ROOM, Set.of(chosen.roomId()))));
         }
-        ClassSession makeup = sessions.saveAndFlush(ClassSession.makeupOf(origin.getId(),
-                series.getId(), origin.getInstructorId(), starts, ends, booking.getId()));
-        bookings.heldFor(booking.getId(), makeup.getId());
         return makeup.getId();
     }
 
