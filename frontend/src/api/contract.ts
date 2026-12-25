@@ -77,3 +77,17 @@ export type AnnounceChange = Instead<Schemas["AnnounceChangeRequest"], {
   requestMakeup: boolean;
   overrideShortNotice: boolean;
 }>;
+
+export type Span = AlwaysSent<Schemas["Span"]>;
+
+export type CalendarKind = NonNullable<Schemas["Calendar"]["kind"]>;
+
+export type Calendar = Instead<AlwaysSent<Schemas["Calendar"]>, {
+  kind: CalendarKind;
+  busy: Span[];
+}>;
+
+export type CalendarsResponse = Instead<AlwaysSent<Schemas["CalendarsResponse"]>, {
+  teachingHours: Span[];
+  calendars: Calendar[];
+}>;

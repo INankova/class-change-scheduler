@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import MakeUp from "./MakeUp";
 import { ANNOUNCEMENT, AN_INSTRUCTOR, show, signedInAs } from "../test/render";
-import { aNearMiss, aSlot, anAnswerWith, keptAway, nothingFits } from "../test/aSlot";
+import {
+  aNearMiss, aSlot, anAnswerWith, answeringBoth, keptAway, nothingFits,
+} from "../test/aSlot";
 import { urlOf } from "../test/fetching";
 import type { SuggestionsResponse } from "../api/contract";
 
@@ -12,10 +14,7 @@ const FIRST = "aaaaaaaa-0000-0000-0000-000000000001";
 const SECOND = "aaaaaaaa-0000-0000-0000-000000000002";
 
 function answering(answer: SuggestionsResponse) {
-  return vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-    Promise.resolve(new Response(JSON.stringify(answer), {
-      status: 200, headers: { "Content-Type": "application/json" },
-    })));
+  return vi.spyOn(globalThis, "fetch").mockImplementation(answeringBoth(answer));
 }
 
 function at(search = "") {
@@ -142,14 +141,16 @@ describe("the five options", () => {
   it("keeps the old list on screen, and the same nodes, while the new ranking arrives", async () => {
     const held: { answer: (() => void) | null } = { answer: null };
     const first = fiveWithAClash();
+    const readily = answeringBoth(first);
     vi.spyOn(globalThis, "fetch").mockImplementation((to) => {
-      const sending = new Response(JSON.stringify(first), {
-        status: 200, headers: { "Content-Type": "application/json" },
-      });
       if (!urlOf(to).includes("BEST_ATTENDANCE")) {
-        return Promise.resolve(sending);
+        return readily(to);
       }
-      return new Promise((settle) => { held.answer = () => { settle(sending); }; });
+      return new Promise((settle) => {
+        held.answer = () => { settle(new Response(JSON.stringify(first), {
+          status: 200, headers: { "Content-Type": "application/json" },
+        })); };
+      });
     });
     at();
     const before = await screen.findAllByRole("option");

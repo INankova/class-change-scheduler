@@ -1,5 +1,5 @@
 import type {
-  SuggestedSlot, SuggestionsResponse, WhatBlockedIt, WhoCannotAttend,
+  CalendarsResponse, SuggestedSlot, SuggestionsResponse, WhatBlockedIt, WhoCannotAttend,
 } from "../api/contract";
 
 export function aSlot(candidateId: string, date: string, canAttend = 3): SuggestedSlot {
@@ -62,5 +62,74 @@ export function aNearMiss(date: string, startsAt: string, said: string,
     date,
     startsAt,
     blockedBy: [{ kind: "GROUPS", said, names, what: ["ffffffff-0000-0000-0000-000000000001"] }],
+  };
+}
+
+export function aCalendarWeek(): CalendarsResponse {
+  return {
+    campusZone: "Europe/Sofia",
+    zoneSaid: "Europe/Sofia (EET)",
+    days: ["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"],
+    teachingHours: ["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"]
+      .flatMap((date) => [
+        { date, startsAt: "08:00", endsAt: "13:00" },
+        { date, startsAt: "14:00", endsAt: "20:00" },
+      ]),
+    calendars: [
+      {
+        id: "dddddddd-0000-0000-0000-000000000001",
+        name: "Your classes",
+        kind: "INSTRUCTOR",
+        headcount: 0,
+        busy: [{ date: "2026-03-04", startsAt: "13:00", endsAt: "14:30" }],
+      },
+      {
+        id: "dddddddd-0000-0000-0000-000000000002",
+        name: "CS-2A",
+        kind: "GROUP",
+        headcount: 30,
+        busy: [{ date: "2026-03-05", startsAt: "09:00", endsAt: "10:30" }],
+      },
+    ],
+  };
+}
+
+export function answeringBoth(slots: SuggestionsResponse, week = aCalendarWeek()) {
+  return (to: RequestInfo | URL) => {
+    const url = typeof to === "string" ? to : to instanceof URL ? to.href : to.url;
+    const body = url.includes("/calendars") ? week : slots;
+    return Promise.resolve(new Response(JSON.stringify(body), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    }));
+  };
+}
+
+export function anotherWeek(): CalendarsResponse {
+  const week = aCalendarWeek();
+  const moved = (date: string) => {
+    const on = new Date(`${date}T00:00:00Z`);
+    on.setUTCDate(on.getUTCDate() + 7);
+    return on.toISOString().slice(0, 10);
+  };
+  return {
+    ...week,
+    days: week.days.map(moved),
+    teachingHours: week.teachingHours.map((span) => ({ ...span, date: moved(span.date) })),
+    calendars: week.calendars.map((calendar) => ({
+      ...calendar,
+      busy: calendar.busy.map((span) => ({ ...span, date: moved(span.date) })),
+    })),
+  };
+}
+
+export function answeringEachWeek(slots: SuggestionsResponse) {
+  return (to: RequestInfo | URL) => {
+    const url = typeof to === "string" ? to : to instanceof URL ? to.href : to.url;
+    const body = url.includes("/calendars")
+      ? (url.includes("from=2026-03-09") ? anotherWeek() : aCalendarWeek())
+      : slots;
+    return Promise.resolve(new Response(JSON.stringify(body), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    }));
   };
 }
