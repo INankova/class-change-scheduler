@@ -6,6 +6,9 @@ type AlwaysSent<T> = T extends (infer Element)[] ? AlwaysSent<Element>[]
   : T extends object ? { [Key in keyof T]-?: AlwaysSent<T[Key]> }
   : T;
 
+type Instead<T, Parts extends { [Key in keyof Parts]: Key extends keyof T ? unknown : never }> =
+  Omit<T, keyof Parts> & Parts;
+
 export type AttendanceSummary = AlwaysSent<Schemas["AttendanceSummary"]>;
 
 export type WhoCannotAttend = AlwaysSent<Schemas["WhoCannotAttend"]>;
@@ -21,3 +24,31 @@ export type SuggestionsResponse = AlwaysSent<Schemas["SuggestionsResponse"]>;
 export type Preset = SuggestedSlot["preset"];
 
 export type Tier = SuggestedSlot["tier"];
+
+export type Notified = Instead<AlwaysSent<Schemas["Notified"]>, {
+  at: string | null;
+}>;
+
+export type Heard = Notified["heard"];
+
+export type Change = Instead<AlwaysSent<Schemas["Change"]>, {
+  reason: string | null;
+  notified: Notified;
+}>;
+
+export type ChangeType = Change["type"];
+
+export type WeekSession = Instead<AlwaysSent<Schemas["WeekSession"]>, {
+  roomCode: string | null;
+  change: Change | null;
+}>;
+
+export type SessionStatus = WeekSession["status"];
+
+export type WeekDay = Instead<AlwaysSent<Schemas["WeekDay"]>, {
+  sessions: WeekSession[];
+}>;
+
+export type WeekResponse = Instead<AlwaysSent<Schemas["WeekResponse"]>, {
+  days: WeekDay[];
+}>;

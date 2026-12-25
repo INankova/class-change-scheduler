@@ -18,5 +18,6 @@ public record WeekSession(UUID id,
                           @JsonFormat(pattern = "HH:mm") LocalTime localEndTime,
                           String zoneId,
                           SessionStatus status,
-                          String roomCode) {
+                          String roomCode,
+                          Change change) {
 }
