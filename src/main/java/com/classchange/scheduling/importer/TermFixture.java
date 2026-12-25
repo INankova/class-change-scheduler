@@ -43,7 +43,12 @@ record TermFixture(TermSpec term,
 
     record SeriesSpec(String course, String instructor, DayOfWeek dayOfWeek, LocalTime startTime,
                       int durationMinutes, String room, List<String> groups,
-                      Set<RoomFeature> requiredFeatures) {
+                      Set<RoomFeature> requiredFeatures, Set<RoomFeature> preferredFeatures) {
+
+        SeriesSpec {
+            preferredFeatures = preferredFeatures == null
+                    ? Set.of() : Set.copyOf(preferredFeatures);
+        }
     }
 
     record ExternalBookingSpec(String room, LocalDate date, LocalTime startTime, int durationMinutes) {

@@ -117,7 +117,7 @@ public class Snapshots {
         List<Room> eligible = rooms.findEligible(
                 searching.onlyThoseWhoCanCome() ? whoCouldStillCome(audience, elsewhere)
                         : audience.distinctCount(),
-                series.getRequiredFeatures());
+                whatTheRoomsMustHave(series, searching));
 
         long[] instructorBusy = occupancy
                 .instructorsBusy(Set.of(session.getInstructorId()), days, zone)
@@ -149,6 +149,16 @@ public class Snapshots {
                 session.getLocalStartTime(), freeWithin(open.calendarOpen(), instructorBusy),
                 open.calendarOpen(), open.periodStarts(), groupFree, groupSizes,
                 elsewhere, otherGroupBusy, groupSessions, travelTimes, leanings, eligibleRooms);
+    }
+
+    private static Set<RoomFeature> whatTheRoomsMustHave(ClassSeries series,
+                                                         SearchTerms searching) {
+        if (searching.onlyRequiredFeatures()) {
+            return series.getRequiredFeatures();
+        }
+        Set<RoomFeature> wanted = new LinkedHashSet<>(series.getRequiredFeatures());
+        wanted.addAll(series.getPreferredFeatures());
+        return wanted;
     }
 
     private static int whoCouldStillCome(AffectedAudience audience,

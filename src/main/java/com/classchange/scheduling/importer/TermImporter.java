@@ -338,10 +338,12 @@ public class TermImporter {
             for (String code : spec.groups()) {
                 groupIds.add(groupsByCode.get(code).getId());
             }
-            ClassSeries created = allSeries.saveAndFlush(new ClassSeries(courseId,
+            ClassSeries series = new ClassSeries(courseId,
                     instructorIds.get(spec.instructor()), term.getId(), spec.dayOfWeek(), spec.startTime(),
                     Duration.ofMinutes(spec.durationMinutes()), roomIds.get(spec.room()), groupIds,
-                    spec.requiredFeatures()));
+                    spec.requiredFeatures());
+            series.prefers(spec.preferredFeatures());
+            ClassSeries created = allSeries.saveAndFlush(series);
             MaterializationResult result = materialization.materialize(created.getId());
             conflicts.addAll(result.conflicts());
         }

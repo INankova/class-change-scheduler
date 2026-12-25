@@ -27,21 +27,34 @@ public final class Ladder {
         Attempt strict = attempts.apply(Set.of());
         Attempt latest = strict;
         Ranking reached = rank(strict, strict, Set.of(), notBefore);
-        if (!reached.all().isEmpty()) {
+        if (anythingRecommended(reached)) {
             return new Outcome.Found(reached, Set.of());
         }
+        Ranking onlyCompromise = reached;
+        Set<Relaxation> compromiseAt = Set.of();
         for (Relaxation rung : Relaxation.values()) {
             loosened.add(rung);
             Set<Relaxation> applied = Set.copyOf(loosened);
             latest = attempts.apply(applied);
             reached = rank(strict, latest, applied, notBefore);
-            if (!reached.all().isEmpty()) {
+            if (anythingRecommended(reached)) {
                 return new Outcome.Found(reached, applied);
             }
+            if (onlyCompromise.all().isEmpty() && !reached.all().isEmpty()) {
+                onlyCompromise = reached;
+                compromiseAt = applied;
+            }
+        }
+        if (!onlyCompromise.all().isEmpty()) {
+            return new Outcome.Found(onlyCompromise, compromiseAt);
         }
         return new Outcome.NothingFound(
                 Obstacles.limitingFactor(latest.snapshot(), notBefore),
                 Obstacles.nearMisses(latest.snapshot(), notBefore), Set.copyOf(loosened));
+    }
+
+    private static boolean anythingRecommended(Ranking reached) {
+        return reached.all().stream().anyMatch(offer -> offer.tier() == Tier.RECOMMENDED);
     }
 
     private static Ranking rank(Attempt strict, Attempt attempt, Set<Relaxation> applied,

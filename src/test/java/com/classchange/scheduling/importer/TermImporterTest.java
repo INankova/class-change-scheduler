@@ -25,6 +25,7 @@ class TermImporterTest extends AbstractIntegrationTest {
     void emptyTheSchema() {
         jdbc.execute("""
                 TRUNCATE class_session, room_booking, class_series_group, class_series_feature,
+                         class_series_preferred_feature,
                          class_series, course, group_membership, student, student_group, instructor,
                          room_feature, room, building_travel, building, academic_calendar, term
                 RESTART IDENTITY CASCADE
@@ -84,6 +85,17 @@ class TermImporterTest extends AbstractIntegrationTest {
         assertThat(shared).isLessThan(wholeGroup);
     }
 
+
+    @Test
+    void aLectureOnlyPrefersAProjectorWhileALabClassGenuinelyNeedsItsLab() {
+        importer.importFrom(FIXTURE);
+
+        assertThat(count("class_series_preferred_feature")).isEqualTo(6);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM class_series_preferred_feature "
+                + "WHERE feature = 'PROJECTOR'", Long.class)).isEqualTo(6);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM class_series_feature "
+                + "WHERE feature = 'PROJECTOR'", Long.class)).isZero();
+    }
     @Test
     void labCapacityIsGenuinelyScarce() {
         importer.importFrom(FIXTURE);
