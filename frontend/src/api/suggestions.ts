@@ -1,15 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { request, useWhoIsAsking } from "../access/access";
+import { cacheKeys } from "./keys";
 import type { Half, Preset, SuggestedSlot, SuggestionsResponse } from "./contract";
 
-export async function suggestionsFor(announcementId: string, instructorId: string,
-                                     preset: Preset): Promise<SuggestionsResponse> {
-  const answer = await fetch(
-    `/api/announcements/${announcementId}/makeup-suggestions?preset=${preset}`,
-    { headers: { "X-Instructor-Id": instructorId } },
-  );
-  if (!answer.ok) {
-    throw new Error(`the server answered ${String(answer.status)}`);
-  }
-  return (await answer.json()) as SuggestionsResponse;
+export function useSuggestions(announcementId: string,
+                               preset: Preset): UseQueryResult<SuggestionsResponse> {
+  const who = useWhoIsAsking();
+  return useQuery({
+    queryKey: cacheKeys.suggestions(announcementId, preset),
+    queryFn: () => request<SuggestionsResponse>(who,
+      `/api/announcements/${announcementId}/makeup-suggestions?preset=${preset}`),
+  });
 }
 
 export function whenItRuns(half: Half): string {
@@ -31,3 +33,4 @@ export function whoIsKeptAway(slot: SuggestedSlot): string[] {
 export function whyThisSlot(slot: SuggestedSlot): string[] {
   return [slot.relativeToOriginal, ...slot.reasons];
 }
+

@@ -1,0 +1,32 @@
+import { Navigate, Route, Routes } from "react-router";
+import RequiresAccess from "./access/RequiresAccess";
+import SignIn from "./access/SignIn";
+import InstructorWeek from "./screens/InstructorWeek";
+import MakeUp from "./screens/MakeUp";
+import StudentInbox from "./screens/StudentInbox";
+import { useAccess } from "./access/access";
+
+function Start() {
+  const { who } = useAccess();
+  if (who === null) {
+    return <Navigate to="/sign-in" replace />;
+  }
+  return <Navigate to={who.role === "instructor" ? "/week" : "/inbox"} replace />;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Start />} />
+      <Route path="/sign-in" element={<SignIn />} />
+      <Route element={<RequiresAccess role="instructor" />}>
+        <Route path="/week" element={<InstructorWeek />} />
+        <Route path="/announcements/:announcementId/make-up" element={<MakeUp />} />
+      </Route>
+      <Route element={<RequiresAccess role="student" />}>
+        <Route path="/inbox" element={<StudentInbox />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

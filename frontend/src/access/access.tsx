@@ -1,0 +1,86 @@
+import { createContext, use, useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+
+const INSTRUCTOR_HEADER = "X-Instructor-Id";
+const STUDENT_HEADER = "X-Student-Id";
+const REMEMBERED = "class-change-scheduler.who";
+
+export type WhoIsAsking =
+  | { readonly role: "instructor"; readonly id: string }
+  | { readonly role: "student"; readonly id: string };
+
+type Access = {
+  readonly who: WhoIsAsking | null;
+  readonly signIn: (who: WhoIsAsking) => void;
+  readonly signOut: () => void;
+};
+
+const AccessContext = createContext<Access | null>(null);
+
+export function headersOf(who: WhoIsAsking): Record<string, string> {
+  return who.role === "instructor"
+    ? { [INSTRUCTOR_HEADER]: who.id }
+    : { [STUDENT_HEADER]: who.id };
+}
+
+export class ServerRefused extends Error {
+  constructor(readonly status: number, readonly body: string) {
+    super(`the server answered ${String(status)}`);
+    this.name = "ServerRefused";
+  }
+}
+
+export async function request<T>(who: WhoIsAsking, path: string,
+                                 init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  for (const [name, value] of Object.entries(headersOf(who))) {
+    headers.set(name, value);
+  }
+  const answer = await fetch(path, { ...init, headers });
+  if (!answer.ok) {
+    throw new ServerRefused(answer.status, await answer.text());
+  }
+  return (await answer.json()) as T;
+}
+
+function remembered(): WhoIsAsking | null {
+  const kept = globalThis.sessionStorage.getItem(REMEMBERED);
+  if (kept === null) {
+    return null;
+  }
+  const who = JSON.parse(kept) as WhoIsAsking;
+  return who.id === "" ? null : who;
+}
+
+export function AccessProvider({ children }: { readonly children: ReactNode }) {
+  const [who, setWho] = useState<WhoIsAsking | null>(remembered);
+
+  const signIn = useCallback((asking: WhoIsAsking) => {
+    globalThis.sessionStorage.setItem(REMEMBERED, JSON.stringify(asking));
+    setWho(asking);
+  }, []);
+
+  const signOut = useCallback(() => {
+    globalThis.sessionStorage.removeItem(REMEMBERED);
+    setWho(null);
+  }, []);
+
+  const access = useMemo(() => ({ who, signIn, signOut }), [who, signIn, signOut]);
+  return <AccessContext value={access}>{children}</AccessContext>;
+}
+
+export function useAccess(): Access {
+  const access = use(AccessContext);
+  if (access === null) {
+    throw new Error("useAccess outside an AccessProvider");
+  }
+  return access;
+}
+
+export function useWhoIsAsking(): WhoIsAsking {
+  const { who } = useAccess();
+  if (who === null) {
+    throw new Error("useWhoIsAsking before anyone has signed in");
+  }
+  return who;
+}

@@ -54,6 +54,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -402,6 +403,30 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
             return days > 0 ? "1 day later" : "1 day earlier";
         }
         return days > 0 ? days + " days later" : -days + " days earlier";
+    }
+
+    @Test
+    void theIdOnACardIsTheOneConfirmAccepts() throws Exception {
+        UUID announcement = anAnnouncementAwaitingAMakeup();
+
+        String offered = mvc.perform(get(url(announcement))
+                        .header("X-Instructor-Id", instructor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shown[0].candidateId").exists())
+                .andExpect(jsonPath("$.all[0].candidateId").exists())
+                .andReturn().getResponse().getContentAsString();
+
+        mvc.perform(post(url(announcement) + "/" + candidateOn(offered) + "/confirm")
+                        .header("X-Instructor-Id", instructor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.makeupSessionId").exists());
+    }
+
+    private static String candidateOn(String body) {
+        java.util.regex.Matcher first = java.util.regex.Pattern
+                .compile("\"candidateId\":\"([0-9a-f-]{36})\"").matcher(body);
+        assertThat(first.find()).isTrue();
+        return first.group(1);
     }
 
     private static String url(UUID announcement) {
