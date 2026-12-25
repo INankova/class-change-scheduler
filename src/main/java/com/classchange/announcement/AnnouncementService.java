@@ -13,12 +13,14 @@ import com.classchange.announcement.events.ChangeAnnounced;
 import com.classchange.announcement.events.ChangeFacts;
 import com.classchange.announcement.events.MovedTo;
 import com.classchange.announcement.events.ChangeWithdrawn;
+import com.classchange.makeup.proposal.Proposals;
 import com.classchange.scheduling.AffectedAudience;
 import com.classchange.scheduling.AffectedStudent;
 import com.classchange.scheduling.AffectedStudentsService;
 import com.classchange.scheduling.ClassSession;
 import com.classchange.scheduling.ClassSessionRepository;
 import com.classchange.scheduling.Room;
+import com.classchange.scheduling.RoomBookingService;
 import com.classchange.scheduling.RoomRepository;
 import com.classchange.scheduling.ScheduledHour;
 import com.classchange.scheduling.SessionStatus;
@@ -43,11 +45,14 @@ public class AnnouncementService {
     private final ChangeAnnouncementRepository announcements;
     private final ApplicationEventPublisher events;
     private final RoomRepository rooms;
+    private final RoomBookingService bookings;
+    private final Proposals proposals;
     private final Clock clock;
 
     AnnouncementService(AffectedStudentsService affected, ClassSessionRepository sessions,
                         ChangeAnnouncementRepository announcements,
-                        ApplicationEventPublisher events, RoomRepository rooms, Clock clock,
+                        ApplicationEventPublisher events, RoomRepository rooms,
+                        RoomBookingService bookings, Proposals proposals, Clock clock,
                         @Value("${classchange.notification.makeup-hold}") Duration makeupHold) {
         this.makeupHold = makeupHold;
         this.affected = affected;
@@ -55,6 +60,8 @@ public class AnnouncementService {
         this.announcements = announcements;
         this.events = events;
         this.rooms = rooms;
+        this.bookings = bookings;
+        this.proposals = proposals;
         this.clock = clock;
     }
 
@@ -142,7 +149,23 @@ public class AnnouncementService {
         }
         announcement.withdrawn();
         announcements.saveAndFlush(announcement);
+        giveBackWhatTheMakeupTook(announcementId);
         events.publishEvent(new ChangeWithdrawn(announcementId, instructorId));
+    }
+
+    private void giveBackWhatTheMakeupTook(UUID announcementId) {
+        UUID madeUp = proposals.makeupSessionOf(announcementId).orElse(null);
+        if (madeUp == null) {
+            return;
+        }
+        ClassSession session = sessions.findById(madeUp)
+                .orElseThrow(() -> new UnknownSessionException(madeUp));
+        if (session.getStatus() == SessionStatus.CANCELLED) {
+            return;
+        }
+        session.cancelled();
+        sessions.saveAndFlush(session);
+        bookings.release(session.getRoomBookingId());
     }
 
     private MovedTo movedTo(ChangeAnnouncement announcement, ScheduledHour hour, ZoneId zone) {

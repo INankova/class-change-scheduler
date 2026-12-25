@@ -44,12 +44,14 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
                 .contains("/api/announcements/{announcementId}/makeup-suggestions");
         assertThat(api.at("/paths").fieldNames()).toIterable()
                 .contains("/api/sessions/{sessionId}", "/api/instructors/me/awaiting-makeup",
-                        "/api/announcements/{announcementId}/calendars");
+                        "/api/announcements/{announcementId}/calendars",
+                        "/api/announcements/{announcementId}/makeup-suggestions/{candidateId}"
+                                + "/confirm");
         assertThat(api.at("/components/schemas").fieldNames()).toIterable()
                 .contains("SuggestedSlot", "AttendanceSummary", "WhoCannotAttend",
                         "WeekSession", "Change", "Notified", "AnnounceChangeRequest",
                         "AffectedStudentsResponse", "Relaxed", "BlockingDetail",
                         "LimitingFactor", "WhatBlockedIt", "CalendarsResponse", "Calendar",
-                        "Span");
+                        "Span", "WhoWillHear", "ConfirmedMakeup", "StaleProposal");
     }
 }

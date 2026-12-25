@@ -31,6 +31,12 @@ public class Proposals {
     }
 
     @Transactional(readOnly = true)
+    public Optional<UUID> makeupSessionOf(UUID announcementId) {
+        return stored.findByAnnouncementIdAndConfirmedCandidateIdIsNotNull(announcementId)
+                .map(StoredProposal::getMakeupSessionId);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<StoredProposal> mostRecentFor(UUID announcementId) {
         return stored.findFirstByAnnouncementIdOrderByGeneratedAtDesc(announcementId);
     }

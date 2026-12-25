@@ -2,11 +2,12 @@ import type { SuggestedSlot } from "../api/contract";
 import { asAFraction, howFullTheBarIs, howManyCanCome, whenTheSlotRuns, whyThisSlot }
   from "../api/suggestions";
 
-export default function SlotCard({ slot, place, chosen, onChoose, onFocus, onPoint,
+export default function SlotCard({ slot, place, chosen, gone, onChoose, onFocus, onPoint,
                                    tabIndex, id }: {
   slot: SuggestedSlot;
   place: number;
   chosen: boolean;
+  gone: boolean;
   onChoose: () => void;
   onFocus: () => void;
   onPoint: (pointing: boolean) => void;
@@ -21,21 +22,29 @@ export default function SlotCard({ slot, place, chosen, onChoose, onFocus, onPoi
       id={id}
       role="option"
       aria-selected={chosen}
+      aria-disabled={gone}
       tabIndex={tabIndex}
-      onClick={onChoose}
+      onClick={() => { if (!gone) { onChoose(); } }}
       onFocus={() => { onFocus(); onPoint(true); }}
       onBlur={() => { onPoint(false); }}
       onMouseEnter={() => { onPoint(true); }}
       onMouseLeave={() => { onPoint(false); }}
-      className={`cursor-pointer rounded-lg border p-4 transition-colors ${chosen
-        ? "border-slate-900 bg-white ring-2 ring-slate-900"
-        : "border-slate-300 bg-white hover:border-slate-500"}`}
+      className={`rounded-lg border p-4 transition-colors ${gone
+        ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-50"
+        : chosen
+          ? "cursor-pointer border-slate-900 bg-white ring-2 ring-slate-900"
+          : "cursor-pointer border-slate-300 bg-white hover:border-slate-500"}`}
     >
       <p className="flex items-baseline gap-2">
         <span aria-hidden="true" className="text-sm text-slate-500 tabular-nums">
           {place}
         </span>
         <span className="font-medium">{whenTheSlotRuns(slot)}</span>
+        {gone && (
+          <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs text-slate-700">
+            taken
+          </span>
+        )}
         {slot.tier === "COMPROMISE" && (
           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
             compromise

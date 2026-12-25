@@ -32,6 +32,7 @@ export function anAnswerWith(...shown: SuggestedSlot[]): SuggestionsResponse {
     relaxationsApplied: [],
     limitingFactor: null,
     nearMisses: [],
+    whoWillHear: { students: 58, yourMessage: "Sorry about the short notice." },
   };
 }
 
@@ -53,6 +54,7 @@ export function nothingFits(said: string, ...near: WhatBlockedIt[]): Suggestions
     ],
     limitingFactor: { blockers: ["ROOM"], said, slotsItWouldFree: 12 },
     nearMisses: near,
+    whoWillHear: { students: 58, yourMessage: null },
   };
 }
 
@@ -128,6 +130,44 @@ export function answeringEachWeek(slots: SuggestionsResponse) {
     const body = url.includes("/calendars")
       ? (url.includes("from=2026-03-09") ? anotherWeek() : aCalendarWeek())
       : slots;
+    return Promise.resolve(new Response(JSON.stringify(body), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    }));
+  };
+}
+
+export const THE_DEADLINE = "2026-03-01T10:00:10Z";
+
+export function confirmedAt(undoDeadline = THE_DEADLINE) {
+  return { makeupSessionId: "99999999-0000-0000-0000-000000000001", undoDeadline };
+}
+
+export function takenBy(refreshed: SuggestionsResponse, said: string, ...names: string[]) {
+  return {
+    message: "the slot you chose no longer stands",
+    inTheWay: [{ kind: "ROOM", said, names, what: [] }],
+    refreshed,
+  };
+}
+
+export function answeringEverything(slots: SuggestionsResponse, answers: {
+  confirm?: { status: number; body: unknown };
+  withdraw?: { status: number };
+  week?: CalendarsResponse;
+} = {}) {
+  const week = answers.week ?? aCalendarWeek();
+  return (to: RequestInfo | URL) => {
+    const url = typeof to === "string" ? to : to instanceof URL ? to.href : to.url;
+    if (url.includes("/confirm")) {
+      const answer = answers.confirm ?? { status: 200, body: confirmedAt() };
+      return Promise.resolve(new Response(JSON.stringify(answer.body), {
+        status: answer.status, headers: { "Content-Type": "application/json" },
+      }));
+    }
+    if (url.includes("/withdraw")) {
+      return Promise.resolve(new Response(null, { status: answers.withdraw?.status ?? 204 }));
+    }
+    const body = url.includes("/calendars") ? week : slots;
     return Promise.resolve(new Response(JSON.stringify(body), {
       status: 200, headers: { "Content-Type": "application/json" },
     }));

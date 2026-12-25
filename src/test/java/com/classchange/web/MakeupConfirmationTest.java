@@ -24,6 +24,7 @@ import com.classchange.announcement.AnnouncementService;
 import com.classchange.announcement.ChangeType;
 import com.classchange.announcement.Confirmation;
 import com.classchange.announcement.Confirmations;
+import com.classchange.announcement.WithdrawalTooLateException;
 import com.classchange.availability.AvailabilitySnapshot;
 import com.classchange.availability.RoomSlots;
 import com.classchange.availability.SlotGrid;
@@ -49,6 +50,7 @@ import com.classchange.makeup.proposal.Proposals;
 import com.classchange.makeup.proposal.StoredCandidate;
 import com.classchange.scheduling.AcademicCalendar;
 import com.classchange.scheduling.AcademicCalendarRepository;
+import com.classchange.scheduling.BookingStatus;
 import com.classchange.scheduling.Building;
 import com.classchange.scheduling.BuildingRepository;
 import com.classchange.scheduling.ClassSeries;
@@ -77,6 +79,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -165,6 +168,55 @@ class MakeupConfirmationTest extends AbstractIntegrationTest {
                 """);
         term = null;
         nth = 0;
+    }
+
+    @Test
+    void undoingWithinTheWindowCancelsTheMakeupAndGivesTheRoomBack() {
+        Waiting waiting = anAnnouncementWithAProposalFor(THE_DAY, THE_HOUR);
+        UUID makeup = confirmedSessionOf(confirmations.confirm(waiting.announcement(),
+                waiting.instructor(), waiting.candidate(), Preset.BALANCED,
+                testClock.instant()));
+        UUID booking = sessions.findById(makeup).orElseThrow().getRoomBookingId();
+
+        testClock.advance(Duration.ofSeconds(5));
+        announcements.withdraw(waiting.announcement(), waiting.instructor());
+
+        assertThat(sessions.findById(makeup).orElseThrow().getStatus())
+                .isEqualTo(SessionStatus.CANCELLED);
+        assertThat(bookings.findById(booking).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.RELEASED);
+    }
+
+    @Test
+    void theRoomTheUndoGaveBackCanBeTakenByTheNextInstructor() {
+        Waiting waiting = anAnnouncementWithAProposalFor(THE_DAY, THE_HOUR);
+        confirmations.confirm(waiting.announcement(), waiting.instructor(), waiting.candidate(),
+                Preset.BALANCED, testClock.instant());
+
+        testClock.advance(Duration.ofSeconds(5));
+        announcements.withdraw(waiting.announcement(), waiting.instructor());
+
+        assertThatCode(() -> someoneElseTakes(room, THE_DAY, THE_HOUR))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void onceTheWindowHasClosedTheMakeupStandsAndSoDoesItsBooking() {
+        Waiting waiting = anAnnouncementWithAProposalFor(THE_DAY, THE_HOUR);
+        UUID makeup = confirmedSessionOf(confirmations.confirm(waiting.announcement(),
+                waiting.instructor(), waiting.candidate(), Preset.BALANCED,
+                testClock.instant()));
+        UUID booking = sessions.findById(makeup).orElseThrow().getRoomBookingId();
+
+        testClock.advance(Duration.ofSeconds(11));
+
+        assertThatThrownBy(() -> announcements.withdraw(waiting.announcement(),
+                waiting.instructor()))
+                .isInstanceOf(WithdrawalTooLateException.class);
+        assertThat(sessions.findById(makeup).orElseThrow().getStatus())
+                .isEqualTo(SessionStatus.MAKEUP);
+        assertThat(bookings.findById(booking).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.ACTIVE);
     }
 
     @Test
@@ -310,7 +362,8 @@ class MakeupConfirmationTest extends AbstractIntegrationTest {
         mvc.perform(post(confirmUrl(waiting))
                         .header("X-Instructor-Id", waiting.instructor()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.makeupSessionId").exists());
+                .andExpect(jsonPath("$.makeupSessionId").exists())
+                .andExpect(jsonPath("$.undoDeadline").exists());
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM class_session WHERE status = "
                 + "'MAKEUP'", Integer.class)).isOne();
@@ -326,8 +379,10 @@ class MakeupConfirmationTest extends AbstractIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.inTheWay[0].kind").value("ROOM"))
                 .andExpect(jsonPath("$.inTheWay[0].what[0]").value(room.toString()))
+                .andExpect(jsonPath("$.inTheWay[0].names[0]").value("N-101"))
                 .andExpect(jsonPath("$.refreshed").exists())
-                .andExpect(jsonPath("$.refreshed.shown").isArray());
+                .andExpect(jsonPath("$.refreshed.shown").isArray())
+                .andExpect(jsonPath("$.refreshed.whoWillHear.students").isNumber());
     }
 
     @Test

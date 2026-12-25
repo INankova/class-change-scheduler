@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { useCalendars, weekAround } from "../api/calendars";
 import { PRESETS, useChosen } from "../api/chosen";
+import { aboutToSend, useConfirm, useUndo, whyItWasTaken } from "../api/confirm";
+import type { ConfirmedMakeup } from "../api/contract";
 import {
   asAFraction, theRestOfTheRanking, theWholeBreakdown, useSuggestions, whatBlockedIt,
   whenTheSlotRuns,
 } from "../api/suggestions";
+import ConfirmBar from "./ConfirmBar";
 import SlotCard from "./SlotCard";
+import UndoToast from "./UndoToast";
 import WeekOverlay from "./WeekOverlay";
 
 export default function MakeUp() {
@@ -17,11 +22,18 @@ export default function MakeUp() {
   const [pointedAt, setPointedAt] = useState<string | null>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [showingTheRest, setShowingTheRest] = useState(false);
+  const [sent, setSent] = useState<ConfirmedMakeup | null>(null);
+  const [taken, setTaken] = useState<string | null>(null);
+  const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
   const list = useRef<HTMLUListElement>(null);
+  const cache = useQueryClient();
+  const confirming = useConfirm(announcementId, preset);
+  const undoing = useUndo(announcementId);
 
   const shown = suggestions.data?.shown ?? [];
   const chosen = shown.find((slot) => slot.candidateId === candidateId) ?? null;
   const settling = suggestions.isPlaceholderData || suggestions.isFetching;
+  const stillOnOffer = chosen !== null && !lost.has(chosen.candidateId) ? chosen : null;
   const ghost = shown.find((slot) => slot.candidateId === pointedAt) ?? chosen;
   const around = weekAround(ghost?.halves[0]?.date ?? shown[0]?.halves[0]?.date ?? "");
   const calendars = useCalendars(announcementId, around.from, around.to);
@@ -31,6 +43,28 @@ export default function MakeUp() {
       setFocused(shown.length - 1);
     }
   }, [focused, shown.length]);
+
+  const windowClosed = useCallback(() => {
+    void cache.invalidateQueries({ queryKey: ["announcement", announcementId] });
+    void cache.invalidateQueries({ queryKey: ["week"] });
+  }, [cache, announcementId]);
+
+  function confirm(candidate: string) {
+    setTaken(null);
+    setSent(aboutToSend());
+    confirming.mutate(candidate, {
+      onSuccess: (settled) => {
+        if (settled.kind === "confirmed") {
+          setSent(settled.confirmed);
+          return;
+        }
+        setSent(null);
+        setLost((was) => new Set(was).add(candidate));
+        setTaken(whyItWasTaken(settled.stale.inTheWay));
+      },
+      onError: () => { setSent(null); },
+    });
+  }
 
   function moveTo(next: number) {
     const landing = Math.max(0, Math.min(next, shown.length - 1));
@@ -51,7 +85,7 @@ export default function MakeUp() {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       const here = shown[focused];
-      if (here !== undefined) {
+      if (here !== undefined && !lost.has(here.candidateId)) {
         choose(here.candidateId);
       }
     }
@@ -79,6 +113,25 @@ export default function MakeUp() {
       {suggestions.isPending && <p className="text-sm text-slate-600">Looking…</p>}
       {suggestions.isError && (
         <p role="alert" className="text-sm text-rose-700">Could not ask the server.</p>
+      )}
+
+      {taken !== null && (
+        <div
+          role="alert"
+          className="rounded-md border border-amber-600 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          Someone took that slot while you were deciding — {taken}. The list below is the
+          fresh one; nothing else you picked has been lost.
+        </div>
+      )}
+
+      {sent !== null && (
+        <UndoToast
+          deadline={sent.undoDeadline}
+          undone={undoing.isSuccess}
+          onUndo={() => { undoing.mutate(); }}
+          onExpire={windowClosed}
+        />
       )}
 
       {calendars.data !== undefined && (
@@ -119,6 +172,7 @@ export default function MakeUp() {
                 id={`slot-${slot.candidateId}`}
                 slot={slot}
                 place={place + 1}
+                gone={lost.has(slot.candidateId)}
                 chosen={slot.candidateId === candidateId}
                 tabIndex={place === focused ? 0 : -1}
                 onFocus={() => { setFocused(place); }}
@@ -132,6 +186,15 @@ export default function MakeUp() {
 
           {suggestions.data !== undefined && shown.length === 0 && (
             <p className="text-sm text-slate-600">Nothing fits yet.</p>
+          )}
+
+          {stillOnOffer !== null && suggestions.data !== undefined && sent === null && (
+            <ConfirmBar
+              slot={stillOnOffer}
+              whoWillHear={suggestions.data.whoWillHear}
+              busy={confirming.isPending}
+              onConfirm={() => { confirm(stillOnOffer.candidateId); }}
+            />
           )}
 
           <button

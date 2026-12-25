@@ -20,6 +20,7 @@ import com.classchange.identity.StudentGroup;
 import com.classchange.identity.StudentGroupRepository;
 import com.classchange.identity.StudentRepository;
 import java.time.Clock;
+import com.classchange.makeup.proposal.Proposals;
 import com.classchange.scheduling.AffectedStudentsService;
 import com.classchange.scheduling.Building;
 import com.classchange.scheduling.BuildingRepository;
@@ -30,6 +31,7 @@ import com.classchange.scheduling.ClassSessionRepository;
 import com.classchange.scheduling.Course;
 import com.classchange.scheduling.CourseRepository;
 import com.classchange.scheduling.Room;
+import com.classchange.scheduling.RoomBookingService;
 import com.classchange.scheduling.RoomRepository;
 import com.classchange.scheduling.SessionStatus;
 import com.classchange.scheduling.Term;
@@ -178,9 +180,11 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
 
         FailsAfterWriting(AffectedStudentsService affected, ClassSessionRepository sessions,
                           ChangeAnnouncementRepository announcements,
-                          ApplicationEventPublisher events, RoomRepository rooms, Clock clock,
+                          ApplicationEventPublisher events, RoomRepository rooms,
+                          RoomBookingService bookings, Proposals proposals, Clock clock,
                           Duration makeupHold) {
-            super(affected, sessions, announcements, events, rooms, clock, makeupHold);
+            super(affected, sessions, announcements, events, rooms, bookings, proposals, clock,
+                    makeupHold);
         }
 
         @Override
@@ -201,10 +205,11 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
         @Primary
         AnnouncementService unreliableRelease(AffectedStudentsService affected,
                 ClassSessionRepository sessions, ChangeAnnouncementRepository announcements,
-                ApplicationEventPublisher events, RoomRepository rooms, Clock clock,
+                ApplicationEventPublisher events, RoomRepository rooms,
+                RoomBookingService bookings, Proposals proposals, Clock clock,
                 @Value("${classchange.notification.makeup-hold}") Duration makeupHold) {
-            return new FailsAfterWriting(affected, sessions, announcements, events, rooms, clock,
-                    makeupHold);
+            return new FailsAfterWriting(affected, sessions, announcements, events, rooms,
+                    bookings, proposals, clock, makeupHold);
         }
     }
 }
