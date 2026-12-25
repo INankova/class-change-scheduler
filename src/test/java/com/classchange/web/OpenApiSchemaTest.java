@@ -47,6 +47,7 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
         assertThat(api.at("/components/schemas").fieldNames()).toIterable()
                 .contains("SuggestedSlot", "AttendanceSummary", "WhoCannotAttend",
                         "WeekSession", "Change", "Notified", "AnnounceChangeRequest",
-                        "AffectedStudentsResponse");
+                        "AffectedStudentsResponse", "Relaxed", "BlockingDetail",
+                        "LimitingFactor", "WhatBlockedIt");
     }
 }

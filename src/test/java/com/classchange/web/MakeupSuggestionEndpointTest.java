@@ -220,10 +220,17 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.limitingFactor.blockers[0]").value("ROOM"))
                 .andExpect(jsonPath("$.nearMisses.length()")
                         .value(org.hamcrest.Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$.limitingFactor.said")
+                        .value(org.hamcrest.Matchers.containsString(
+                                "no room of the right size is free")))
                 .andExpect(jsonPath("$.nearMisses[0].blockedBy[0].kind").value("ROOM"))
+                .andExpect(jsonPath("$.nearMisses[0].blockedBy[0].said")
+                        .value("no room of the right size is free"))
+                .andExpect(jsonPath("$.nearMisses[0].blockedBy[0].names[0]").value("N-101"))
                 .andExpect(jsonPath("$.nearMisses[0].blockedBy[0].what[0]").exists())
                 .andExpect(jsonPath("$.relaxationsApplied.length()")
-                        .value(org.hamcrest.Matchers.greaterThan(0)));
+                        .value(org.hamcrest.Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$.relaxationsApplied[0].said").isString());
     }
 
     @Test
@@ -273,7 +280,9 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.shown.length()")
                         .value(org.hamcrest.Matchers.greaterThan(0)))
                 .andExpect(jsonPath("$.relaxationsApplied.length()").value(1))
-                .andExpect(jsonPath("$.relaxationsApplied[0]").value("LONGER_WINDOW"))
+                .andExpect(jsonPath("$.relaxationsApplied[0].kind").value("LONGER_WINDOW"))
+                .andExpect(jsonPath("$.relaxationsApplied[0].said")
+                        .value("looked further ahead than usual"))
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(datesIn(rescued)).isNotEmpty().allSatisfy(day ->
@@ -291,10 +300,10 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.shown.length()")
                         .value(org.hamcrest.Matchers.greaterThan(0)))
                 .andExpect(jsonPath("$.relaxationsApplied.length()").value(2))
-                .andExpect(jsonPath("$.relaxationsApplied")
+                .andExpect(jsonPath("$.relaxationsApplied[*].kind")
                         .value(org.hamcrest.Matchers.containsInAnyOrder(
                                 "LONGER_WINDOW", "LATER_TEACHING_HOURS")))
-                .andExpect(jsonPath("$.shown[0].halves[0].startsAt").value("20:00:00"));
+                .andExpect(jsonPath("$.shown[0].halves[0].startsAt").value("20:00"));
     }
 
     @Test
@@ -306,7 +315,7 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.shown.length()")
                         .value(org.hamcrest.Matchers.greaterThan(0)))
-                .andExpect(jsonPath("$.relaxationsApplied")
+                .andExpect(jsonPath("$.relaxationsApplied[*].kind")
                         .value(org.hamcrest.Matchers.hasItem(
                                 "CAPACITY_FOR_THOSE_WHO_CAN_COME")))
                 .andReturn().getResponse().getContentAsString();
@@ -323,7 +332,7 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.shown.length()")
                         .value(org.hamcrest.Matchers.greaterThan(0)))
-                .andExpect(jsonPath("$.relaxationsApplied")
+                .andExpect(jsonPath("$.relaxationsApplied[*].kind")
                         .value(org.hamcrest.Matchers.hasItem("ONLY_REQUIRED_FEATURES")))
                 .andReturn().getResponse().getContentAsString();
 
