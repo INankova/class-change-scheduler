@@ -60,10 +60,19 @@ public class StoredProposal {
     @OrderBy("place")
     private List<StoredCandidate> candidates = new ArrayList<>();
 
+    @Column(name = "chosen_by_hand", nullable = false)
+    private boolean chosenByHand;
+
     protected StoredProposal() {
     }
 
     public StoredProposal(UUID announcementId, Outcome.Found found, Instant generatedAt) {
+        this(announcementId, found, generatedAt, false);
+    }
+
+    public StoredProposal(UUID announcementId, Outcome.Found found, Instant generatedAt,
+                          boolean chosenByHand) {
+        this.chosenByHand = chosenByHand;
         this.id = UUID.randomUUID();
         this.announcementId = announcementId;
         this.generatedAt = generatedAt;
@@ -103,6 +112,10 @@ public class StoredProposal {
 
     public Set<Relaxation> relaxations() {
         return Set.copyOf(relaxations);
+    }
+
+    public boolean chosenByHand() {
+        return chosenByHand;
     }
 
     @Column(name = "confirmed_candidate_id")

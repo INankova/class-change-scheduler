@@ -167,7 +167,7 @@ class SuggestionView {
         RankedSlot row = row(suggestion, candidateId, origin, codes);
         return new SuggestedSlot(row.candidateId(), row.halves(), row.tier(),
                 row.relativeToOriginal(), row.attendance(), row.reasons(),
-                whoCannotAttend(suggestion), row.total(), row.breakdown(), row.policyVersion(),
+                whoCannotAttend(suggestion.attendance()), row.total(), row.breakdown(), row.policyVersion(),
                 row.preset(), row.relaxations());
     }
 
@@ -213,8 +213,8 @@ class SuggestionView {
         return days > 0 ? days + " days later" : -days + " days earlier";
     }
 
-    private List<WhoCannotAttend> whoCannotAttend(Suggestion suggestion) {
-        Map<UUID, Set<UUID>> keptAwayBy = suggestion.attendance().keptAwayBy();
+    List<WhoCannotAttend> whoCannotAttend(Attendance attendance) {
+        Map<UUID, Set<UUID>> keptAwayBy = attendance.keptAwayBy();
         if (keptAwayBy.isEmpty()) {
             return List.of();
         }

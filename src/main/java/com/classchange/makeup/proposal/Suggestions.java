@@ -3,7 +3,6 @@ package com.classchange.makeup.proposal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -17,7 +16,6 @@ import com.classchange.makeup.Ladder;
 import com.classchange.makeup.Outcome;
 import com.classchange.makeup.Preset;
 import com.classchange.makeup.Relaxation;
-import com.classchange.makeup.Sitting;
 import com.classchange.makeup.SuggestionPolicy;
 import com.classchange.makeup.policy.Policies;
 import org.springframework.stereotype.Service;
@@ -49,17 +47,9 @@ public class Suggestions {
                 loosened -> attemptWith(sessionId, asTimetabled, loosened, asked), asked);
 
         if (outcome instanceof Outcome.Found found) {
-            return new Proposed(outcome, idsOf(proposals.record(announcementId, found, asked)));
+            return Proposed.of(outcome, proposals.record(announcementId, found, asked));
         }
         return new Proposed(outcome, Map.of());
-    }
-
-    private static Map<Sitting, UUID> idsOf(StoredProposal recorded) {
-        Map<Sitting, UUID> ids = new LinkedHashMap<>();
-        for (StoredCandidate candidate : recorded.candidates()) {
-            ids.put(candidate.sitting(), candidate.getId());
-        }
-        return ids;
     }
 
     private Attempt attemptWith(UUID sessionId, SuggestionPolicy asTimetabled,

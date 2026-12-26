@@ -2,6 +2,8 @@ package com.classchange.web;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,12 +17,16 @@ import com.classchange.makeup.Obstacle;
 import com.classchange.makeup.proposal.Proposed;
 import com.classchange.makeup.Preset;
 import com.classchange.makeup.proposal.AlreadyConfirmedException;
+import com.classchange.makeup.proposal.ManualChoice;
+import com.classchange.makeup.proposal.OutOfReachException;
+import com.classchange.makeup.proposal.RoomNotFreeException;
 import com.classchange.makeup.proposal.Suggestions;
 import com.classchange.makeup.proposal.UnknownCandidateException;
 import com.classchange.scheduling.UnknownSessionException;
 import com.classchange.web.SuggestionView.BlockingDetail;
 import com.classchange.web.SuggestionView.SuggestionsResponse;
 import com.classchange.web.SuggestionView.WhoWillHear;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -30,6 +36,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,14 +50,17 @@ class MakeupSuggestionController {
     private final AnnouncementService announcements;
     private final Suggestions suggestions;
     private final Confirmations confirmations;
+    private final ManualChoice manual;
     private final SuggestionView view;
     private final Clock clock;
 
     MakeupSuggestionController(AnnouncementService announcements, Suggestions suggestions,
-                               Confirmations confirmations, SuggestionView view, Clock clock) {
+                               Confirmations confirmations, ManualChoice manual,
+                               SuggestionView view, Clock clock) {
         this.announcements = announcements;
         this.suggestions = suggestions;
         this.confirmations = confirmations;
+        this.manual = manual;
         this.view = view;
         this.clock = clock;
     }
@@ -63,6 +73,17 @@ class MakeupSuggestionController {
         Proposed proposed = suggestions.propose(announcementId, mine.getSessionId(), preset,
                 clock.instant());
         return view.of(proposed, mine.getSessionId(), whoWillHear(mine));
+    }
+
+    @PostMapping("/manual")
+    TookItByHand byHand(@RequestHeader("X-Instructor-Id") UUID instructorId,
+                        @PathVariable UUID announcementId,
+                        @RequestBody ChooseSlot chosen,
+                        @RequestParam(defaultValue = "BALANCED") Preset preset) {
+        ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
+        Proposed proposed = manual.take(announcementId, mine.getSessionId(), chosen.date(),
+                chosen.startTime(), chosen.roomId(), preset, clock.instant());
+        return new TookItByHand(proposed.candidateIds().values().iterator().next());
     }
 
     @PostMapping("/{candidateId}/confirm")
@@ -95,6 +116,12 @@ class MakeupSuggestionController {
         return new Refusal(e.getMessage());
     }
 
+    @ExceptionHandler({ RoomNotFreeException.class, OutOfReachException.class })
+    @ResponseStatus(HttpStatus.CONFLICT)
+    Refusal cannotBeTaken(RuntimeException e) {
+        return new Refusal(e.getMessage());
+    }
+
     @ExceptionHandler(UnknownCandidateException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     Refusal noSuchCandidate(UnknownCandidateException e) {
@@ -109,6 +136,13 @@ class MakeupSuggestionController {
 
     private static WhoWillHear whoWillHear(ChangeAnnouncement mine) {
         return new WhoWillHear(mine.getAffectedStudentCount(), mine.getInstructorMessage());
+    }
+
+    record ChooseSlot(LocalDate date, @JsonFormat(pattern = "HH:mm") LocalTime startTime,
+                      UUID roomId) {
+    }
+
+    record TookItByHand(UUID candidateId) {
     }
 
     record ConfirmedMakeup(UUID makeupSessionId, Instant undoDeadline) {

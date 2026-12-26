@@ -47,6 +47,8 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
                         "/api/announcements/{announcementId}/calendars",
                         "/api/announcements/{announcementId}/delivery",
                         "/api/students/me/week",
+                        "/api/announcements/{announcementId}/feasibility",
+                        "/api/announcements/{announcementId}/makeup-suggestions/manual",
                         "/api/notifications/{notificationId}/calendar",
                         "/api/notifications/stream",
                         "/api/announcements/{announcementId}/makeup-suggestions/{candidateId}"
@@ -59,6 +61,7 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
                         "Span", "WhoWillHear", "ConfirmedMakeup", "StaleProposal",
                         "DeliveryResponse", "Unread", "Failed", "InboxResponse", "InboxCard",
                         "Clash", "NewTime", "StudentWeekResponse", "StudentDay", "StudentHour",
-                        "MadeUpFor");
+                        "MadeUpFor", "FeasibilityResponse", "RoomChoice", "ChooseSlot",
+                        "TookItByHand");
     }
 }

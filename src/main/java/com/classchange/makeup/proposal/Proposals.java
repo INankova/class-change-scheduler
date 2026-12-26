@@ -23,6 +23,12 @@ public class Proposals {
     }
 
     @Transactional
+    public StoredProposal recordByHand(UUID announcementId, Outcome.Found found,
+                                       Instant generatedAt) {
+        return stored.saveAndFlush(new StoredProposal(announcementId, found, generatedAt, true));
+    }
+
+    @Transactional
     public void confirm(UUID proposalId, UUID candidateId, UUID sessionId, Instant at) {
         StoredProposal proposal = stored.findById(proposalId)
                 .orElseThrow(() -> new UnknownCandidateException(proposalId, candidateId));
