@@ -1,6 +1,7 @@
 package com.classchange.web;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,6 +20,10 @@ import com.classchange.makeup.proposal.UnknownCandidateException;
 import com.classchange.scheduling.UnknownSessionException;
 import com.classchange.web.SuggestionView.BlockingDetail;
 import com.classchange.web.SuggestionView.SuggestionsResponse;
+import com.classchange.web.SuggestionView.WhoWillHear;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -57,10 +62,14 @@ class MakeupSuggestionController {
         ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
         Proposed proposed = suggestions.propose(announcementId, mine.getSessionId(), preset,
                 clock.instant());
-        return view.of(proposed, mine.getSessionId());
+        return view.of(proposed, mine.getSessionId(), whoWillHear(mine));
     }
 
     @PostMapping("/{candidateId}/confirm")
+    @ApiResponse(responseCode = "200",
+            content = @Content(schema = @Schema(implementation = ConfirmedMakeup.class)))
+    @ApiResponse(responseCode = "409",
+            content = @Content(schema = @Schema(implementation = StaleProposal.class)))
     ResponseEntity<Object> confirm(@RequestHeader("X-Instructor-Id") UUID instructorId,
                                    @PathVariable UUID announcementId,
                                    @PathVariable UUID candidateId,
@@ -70,12 +79,13 @@ class MakeupSuggestionController {
                 preset, clock.instant());
         return switch (outcome) {
             case Confirmation.Confirmed(UUID makeupSessionId) ->
-                    ResponseEntity.ok(new ConfirmedMakeup(makeupSessionId));
+                    ResponseEntity.ok(new ConfirmedMakeup(makeupSessionId,
+                            announcements.mine(announcementId, instructorId).getUndoDeadline()));
             case Confirmation.Stale(List<Obstacle> inTheWay, Proposed refreshed) ->
                     ResponseEntity.status(HttpStatus.CONFLICT)
                             .body(new StaleProposal("the slot you chose no longer stands",
-                                    SuggestionView.blocking(inTheWay),
-                                    view.of(refreshed, mine.getSessionId())));
+                                    view.named(SuggestionView.blocking(inTheWay)),
+                                    view.of(refreshed, mine.getSessionId(), whoWillHear(mine))));
         };
     }
 
@@ -97,7 +107,11 @@ class MakeupSuggestionController {
         return new Refusal(e.getMessage());
     }
 
-    record ConfirmedMakeup(UUID makeupSessionId) {
+    private static WhoWillHear whoWillHear(ChangeAnnouncement mine) {
+        return new WhoWillHear(mine.getAffectedStudentCount(), mine.getInstructorMessage());
+    }
+
+    record ConfirmedMakeup(UUID makeupSessionId, Instant undoDeadline) {
     }
 
     record StaleProposal(String message, List<BlockingDetail> inTheWay,

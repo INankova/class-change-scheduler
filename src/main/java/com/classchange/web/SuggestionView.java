@@ -65,15 +65,15 @@ class SuggestionView {
         this.groups = groups;
     }
 
-    SuggestionsResponse of(Proposed proposed, UUID originSessionId) {
+    SuggestionsResponse of(Proposed proposed, UUID originSessionId, WhoWillHear whoWillHear) {
         return switch (proposed.outcome()) {
-            case Outcome.Found found -> found(found, proposed, originSessionId);
-            case Outcome.NothingFound nothing -> nothing(nothing);
+            case Outcome.Found found -> found(found, proposed, originSessionId, whoWillHear);
+            case Outcome.NothingFound nothing -> nothing(nothing, whoWillHear);
         };
     }
 
     private SuggestionsResponse found(Outcome.Found found, Proposed proposed,
-                                      UUID originSessionId) {
+                                      UUID originSessionId, WhoWillHear whoWillHear) {
         Origin origin = originOf(originSessionId);
         Map<UUID, String> roomCodes = roomCodesOf(found.ranking().all());
         List<SuggestedSlot> shown = new ArrayList<>();
@@ -84,17 +84,18 @@ class SuggestionView {
         for (Suggestion suggestion : found.ranking().all()) {
             all.add(row(suggestion, proposed.idOf(suggestion.sitting()), origin, roomCodes));
         }
-        return new SuggestionsResponse(shown, all, relaxed(found.applied()), null, List.of());
+        return new SuggestionsResponse(shown, all, relaxed(found.applied()), null, List.of(),
+                whoWillHear);
     }
 
-    private SuggestionsResponse nothing(Outcome.NothingFound nothing) {
+    private SuggestionsResponse nothing(Outcome.NothingFound nothing, WhoWillHear whoWillHear) {
         List<WhatBlockedIt> blocked = new ArrayList<>();
         for (NearMiss miss : nothing.nearMisses()) {
             blocked.add(new WhatBlockedIt(miss.date(), SlotGrid.timeOf(miss.startSlot()),
                     named(blocking(miss.blockedBy()))));
         }
         return new SuggestionsResponse(List.of(), List.of(), relaxed(nothing.everythingTried()),
-                explain(nothing.why()), blocked);
+                explain(nothing.why()), blocked, whoWillHear);
     }
 
     static List<BlockingDetail> blocking(List<Obstacle> obstacles) {
@@ -339,8 +340,11 @@ class SuggestionView {
     record LimitingFactor(Set<Blocker> blockers, String said, int slotsItWouldFree) {
     }
 
+    record WhoWillHear(int students, String yourMessage) {
+    }
+
     record SuggestionsResponse(List<SuggestedSlot> shown, List<RankedSlot> all,
                                List<Relaxed> relaxationsApplied, LimitingFactor limitingFactor,
-                               List<WhatBlockedIt> nearMisses) {
+                               List<WhatBlockedIt> nearMisses, WhoWillHear whoWillHear) {
     }
 }

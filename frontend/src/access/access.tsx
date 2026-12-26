@@ -30,8 +30,7 @@ export class ServerRefused extends Error {
   }
 }
 
-export async function request<T>(who: WhoIsAsking, path: string,
-                                 init: RequestInit = {}): Promise<T> {
+async function answered(who: WhoIsAsking, path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   for (const [name, value] of Object.entries(headersOf(who))) {
     headers.set(name, value);
@@ -40,7 +39,17 @@ export async function request<T>(who: WhoIsAsking, path: string,
   if (!answer.ok) {
     throw new ServerRefused(answer.status, await answer.text());
   }
-  return (await answer.json()) as T;
+  return answer;
+}
+
+export async function request<T>(who: WhoIsAsking, path: string,
+                                 init: RequestInit = {}): Promise<T> {
+  return (await (await answered(who, path, init)).json()) as T;
+}
+
+export async function send(who: WhoIsAsking, path: string,
+                           init: RequestInit = {}): Promise<void> {
+  await answered(who, path, init);
 }
 
 function remembered(): WhoIsAsking | null {

@@ -90,6 +90,10 @@ public class ClassSession {
         return makeup;
     }
 
+    public void cancelled() {
+        this.status = SessionStatus.CANCELLED;
+    }
+
     public ZonedDateTime getStart() {
         return startsAt.atZone(ZoneId.of(zoneId));
     }

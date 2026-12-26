@@ -27,8 +27,20 @@ export type LimitingFactor = AlwaysSent<Schemas["LimitingFactor"]>;
 
 export type WhatBlockedIt = AlwaysSent<Schemas["WhatBlockedIt"]>;
 
+export type WhoWillHear = Instead<AlwaysSent<Schemas["WhoWillHear"]>, {
+  yourMessage: string | null;
+}>;
+
+export type ConfirmedMakeup = AlwaysSent<Schemas["ConfirmedMakeup"]>;
+
+export type StaleProposal = Instead<AlwaysSent<Schemas["StaleProposal"]>, {
+  inTheWay: BlockingDetail[];
+  refreshed: SuggestionsResponse;
+}>;
+
 export type SuggestionsResponse = Instead<AlwaysSent<Schemas["SuggestionsResponse"]>, {
   limitingFactor: LimitingFactor | null;
+  whoWillHear: WhoWillHear;
 }>;
 
 export type Preset = SuggestedSlot["preset"];
