@@ -3,6 +3,7 @@ import {
   aboutToSend, secondsLeft, theNoticeTheyGet, whatConfirmingDoes, whyItWasTaken,
 } from "./confirm";
 import { aSlot } from "../test/aSlot";
+import { whenTheSlotRuns } from "./suggestions";
 import type { BlockingDetail, WhoWillHear } from "./contract";
 
 function hearing(students: number, yourMessage: string | null = null): WhoWillHear {
@@ -29,26 +30,26 @@ describe("what the confirm button promises", () => {
 
 describe("the notice shown before it is sent", () => {
   it("opens with when and where the class will be", () => {
-    const lines = theNoticeTheyGet(aSlot("c1", "2026-03-03"), hearing(58));
+    const lines = theNoticeTheyGet(whenTheSlotRuns(aSlot("c1", "2026-03-03")), hearing(58));
 
     expect(lines[0]).toContain("Tue 3, 10:00–11:30 · N-101");
   });
 
   it("carries the instructor's own words after the facts", () => {
-    const lines = theNoticeTheyGet(aSlot("c1", "2026-03-03"), hearing(58, "Sorry about this."));
+    const lines = theNoticeTheyGet(whenTheSlotRuns(aSlot("c1", "2026-03-03")), hearing(58, "Sorry about this."));
 
     expect(lines).toHaveLength(2);
     expect(lines[1]).toBe("Sorry about this.");
   });
 
   it("leaves out a message that is only whitespace", () => {
-    const lines = theNoticeTheyGet(aSlot("c1", "2026-03-03"), hearing(58, "   "));
+    const lines = theNoticeTheyGet(whenTheSlotRuns(aSlot("c1", "2026-03-03")), hearing(58, "   "));
 
     expect(lines).toHaveLength(1);
   });
 
   it("leaves out a message that was never written", () => {
-    expect(theNoticeTheyGet(aSlot("c1", "2026-03-03"), hearing(58))).toHaveLength(1);
+    expect(theNoticeTheyGet(whenTheSlotRuns(aSlot("c1", "2026-03-03")), hearing(58))).toHaveLength(1);
   });
 });
 

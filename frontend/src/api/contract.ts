@@ -155,3 +155,16 @@ export type StudentDay = Instead<AlwaysSent<Schemas["StudentDay"]>, {
 export type StudentWeekResponse = Instead<AlwaysSent<Schemas["StudentWeekResponse"]>, {
   days: StudentDay[];
 }>;
+
+export type RoomChoice = AlwaysSent<Schemas["RoomChoice"]>;
+
+export type Feasibility = Instead<AlwaysSent<Schemas["FeasibilityResponse"]>, {
+  endTime: string | null;
+  zoneId: string | null;
+  attendance: AttendanceSummary | null;
+  inTheWay: BlockingDetail[];
+  whoCannotAttend: WhoCannotAttend[];
+  rooms: RoomChoice[];
+}>;
+
+export type TookItByHand = AlwaysSent<Schemas["TookItByHand"]>;

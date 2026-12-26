@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { request, useWhoIsAsking } from "../access/access";
 import { cacheKeys } from "./keys";
-import type { Calendar, CalendarsResponse, Span } from "./contract";
+import type { Calendar, CalendarsResponse, Half, Span } from "./contract";
 
 export function useCalendars(announcementId: string, from: string,
                              to: string): UseQueryResult<CalendarsResponse> {
@@ -54,6 +54,11 @@ export function spokenBusy(calendar: Calendar, span: Span): string {
   return `${calendar.name} busy ${span.startsAt}–${span.endsAt}`;
 }
 
+export function spokenGhost(half: Half): string {
+  const when = `this slot ${half.startsAt}–${half.endsAt}`;
+  return half.roomCode === "" ? when : `${when} in ${half.roomCode}`;
+}
+
 export function hoursDownTheSide(envelope: Envelope): string[] {
   const marks: string[] = [];
   const firstHour = Math.ceil(envelope.opensAt / 60);
@@ -83,7 +88,7 @@ export function closedOn(teachingHours: Span[], date: string,
   return closed;
 }
 
-function asTime(minutes: number): string {
+export function asTime(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   return `${String(hours).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }

@@ -2,9 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { request, send, ServerRefused, useWhoIsAsking } from "../access/access";
 import { cacheKeys } from "./keys";
-import { whenTheSlotRuns } from "./suggestions";
 import type {
-  BlockingDetail, ConfirmedMakeup, Preset, StaleProposal, SuggestedSlot, WhoWillHear,
+  BlockingDetail, ConfirmedMakeup, Preset, StaleProposal, WhoWillHear,
 } from "./contract";
 
 export const UNDO_SECONDS = 10;
@@ -26,8 +25,8 @@ export function whatConfirmingDoes(who: WhoWillHear): string {
     : `Confirm and tell ${String(who.students)} students`;
 }
 
-export function theNoticeTheyGet(slot: SuggestedSlot, who: WhoWillHear): string[] {
-  const lines = [`Your class is being made up on ${whenTheSlotRuns(slot)}.`];
+export function theNoticeTheyGet(when: string, who: WhoWillHear): string[] {
+  const lines = [`Your class is being made up on ${when}.`];
   if (who.yourMessage !== null && who.yourMessage.trim() !== "") {
     lines.push(who.yourMessage.trim());
   }
