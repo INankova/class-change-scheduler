@@ -1,6 +1,7 @@
 import type { SuggestedSlot } from "../api/contract";
-import { asAFraction, howFullTheBarIs, howManyCanCome, whenTheSlotRuns, whyThisSlot }
-  from "../api/suggestions";
+import {
+  asAFraction, howFullTheBarIs, howManyCanCome, spokenSlot, whenTheSlotRuns, whyThisSlot,
+} from "../api/suggestions";
 
 export default function SlotCard({ slot, place, chosen, gone, onChoose, onFocus, onPoint,
                                    tabIndex, id }: {
@@ -39,7 +40,8 @@ export default function SlotCard({ slot, place, chosen, gone, onChoose, onFocus,
         <span aria-hidden="true" className="text-sm text-slate-500 tabular-nums">
           {place}
         </span>
-        <span className="font-medium">{whenTheSlotRuns(slot)}</span>
+        <span aria-hidden="true" className="font-medium">{whenTheSlotRuns(slot)}</span>
+        <span className="sr-only">{spokenSlot(slot)}</span>
         {gone && (
           <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs text-slate-700">
             taken

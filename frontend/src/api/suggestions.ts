@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { request, useWhoIsAsking } from "../access/access";
 import { cacheKeys } from "./keys";
-import { shortDate } from "./week";
+import { shortDate, spokenDate } from "./week";
 import type {
   Half, Preset, RankedSlot, RelaxationKind, SuggestedSlot, SuggestionsResponse, WhatBlockedIt,
 } from "./contract";
@@ -24,6 +24,14 @@ export function whenItRuns(half: Half): string {
 
 export function whenTheSlotRuns(slot: RankedSlot | SuggestedSlot): string {
   return `${slot.halves.map(whenItRuns).join(" + ")} · ${slot.relativeToOriginal}`;
+}
+
+export function spokenHalf(half: Half): string {
+  return `${spokenDate(half.date)}, ${half.startsAt} to ${half.endsAt}, room ${half.roomCode}`;
+}
+
+export function spokenSlot(slot: RankedSlot | SuggestedSlot): string {
+  return `${slot.halves.map(spokenHalf).join(", and then ")}. ${slot.relativeToOriginal}.`;
 }
 
 export function howManyCanCome(slot: RankedSlot | SuggestedSlot): string {

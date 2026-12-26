@@ -93,7 +93,7 @@ describe("the week an instructor opens on", () => {
     expect(cell).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(cell);
 
-    const popover = await screen.findByRole("dialog", { name: "DB101 on 2026-04-14" });
+    const popover = await screen.findByRole("dialog", { name: "DB101 on Tuesday, 14 April" });
     expect(cell).toHaveAttribute("aria-expanded", "true");
     expect(within(popover).getByRole("link", { name: "Report a change" }))
       .toHaveAttribute("href", `/sessions/${tuesday.id}/report`);
