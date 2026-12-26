@@ -4,7 +4,6 @@ spring:
 
   # Virtual threads: the SSE connections and the email dispatcher are both
   # IO-bound and numerous, which is exactly the workload these exist for.
-  # See docs/design.md §3.
   threads:
     virtual:
       enabled: true
@@ -47,14 +46,11 @@ logging:
   level:
     com.classchange: INFO
 
-# Application settings. Every value here is a policy decision from the design
-# document, not a magic number — each carries the section it comes from.
 classchange:
   suggestion:
-    # docs/design.md §5.2
     window-teaching-days: 15
     min-notice-hours: 48
-    # docs/design.md §5.6 — weights must sum to 1.0, asserted at startup
+    # The weights must sum to 1.0; startup fails if they do not.
     weights:
       attendance: 0.32
       recency: 0.18
@@ -64,12 +60,10 @@ classchange:
       instructor-preference: 0.08
       load-balance: 0.06
       travel: 0.04
-    # docs/design.md §5.7
     attendance-floor: 0.85
     max-candidates: 5
     proposal-ttl: PT2H
   notification:
-    # docs/design.md §6.2 and §6.4
     makeup-hold: PT30M
     undo-grace: PT10S
     coalesce-window: PT5M
@@ -86,7 +80,6 @@ classchange:
     reminder-lead: PT24H
     reminder-sweep-interval: 300s
   announcement:
-    # docs/design.md §8.7
     announcements-an-hour: 20
     notifications-an-hour: 500
   rooms:

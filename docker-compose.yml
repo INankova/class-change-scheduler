@@ -1,5 +1,5 @@
 # Local development environment.
-# Tests do NOT use this — they start their own container (Testcontainers, S0.2).
+# Tests do NOT use this — they start their own container with Testcontainers.
 # This is for running the app by hand and for poking at the database.
 
 services:
@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: classchange
       POSTGRES_PASSWORD: classchange
       # Keep the container in UTC. The campus zone lives in term.zone_id,
-      # never in the database session zone. See docs/design.md §8.1.
+      # never in the database session zone.
       TZ: UTC
       PGTZ: UTC
     ports:
