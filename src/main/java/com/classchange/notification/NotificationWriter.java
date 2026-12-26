@@ -33,12 +33,13 @@ class NotificationWriter {
     private final InstructorRepository instructors;
     private final ObjectMapper json;
     private final DispatchWindow window;
+    private final LiveNotices live;
     private final Clock clock;
 
     NotificationWriter(NotificationRepository notices, NotificationDeliveryRepository deliveries,
                        SuppressedAddressRepository suppressed, StudentRepository students,
                        InstructorRepository instructors, ObjectMapper json, DispatchWindow window,
-                       Clock clock) {
+                       LiveNotices live, Clock clock) {
         this.notices = notices;
         this.deliveries = deliveries;
         this.suppressed = suppressed;
@@ -46,6 +47,7 @@ class NotificationWriter {
         this.instructors = instructors;
         this.json = json;
         this.window = window;
+        this.live = live;
         this.clock = clock;
     }
 
@@ -72,6 +74,7 @@ class NotificationWriter {
         for (Notification notice : notices.saveAllAndFlush(written)) {
             deliveries.save(NotificationDelivery.inAppAlreadyThere(notice.getId(), now));
             deliveries.save(emailFor(notice, addresses, dead, announced, now));
+            tellTheirPhone(notice);
         }
         deliveries.flush();
     }
@@ -117,6 +120,13 @@ class NotificationWriter {
                 DeliveryStatus.PENDING);
         waiting.forEach(NotificationDelivery::suppress);
         deliveries.saveAllAndFlush(waiting);
+        taken.forEach(this::tellTheirPhone);
+    }
+
+    private void tellTheirPhone(Notification notice) {
+        if (notice.getRecipientStudentId() != null) {
+            live.tell(notice.getRecipientStudentId(), notice.getId());
+        }
     }
 
     private static Set<UUID> receiptsFor(ChangeAnnounced announced) {

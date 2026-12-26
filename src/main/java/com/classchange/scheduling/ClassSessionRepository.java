@@ -57,4 +57,26 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     List<ScheduledHour> findWeekOf(@Param("instructorId") UUID instructorId,
                                    @Param("from") java.time.LocalDate from,
                                    @Param("to") java.time.LocalDate to);
+
+    @Query("""
+            SELECT new com.classchange.scheduling.ScheduledHour(
+                s.id, c.code, c.title, s.startsAt, s.endsAt, s.localDate, s.localStartTime,
+                s.zoneId, s.status, r.code)
+            FROM ClassSession s
+            JOIN ClassSeries ser ON ser.id = s.seriesId
+            JOIN Course c ON c.id = ser.courseId
+            LEFT JOIN RoomBooking b ON b.id = s.roomBookingId
+            LEFT JOIN Room r ON r.id = b.roomId
+            WHERE ser.id IN (SELECT taught.id FROM ClassSeries taught
+                             JOIN taught.groupIds attending
+                             WHERE attending IN :groupIds)
+              AND s.status IN :statuses
+              AND s.startsAt < :until
+              AND s.endsAt > :from
+            ORDER BY s.startsAt, c.code
+            """)
+    List<ScheduledHour> findHoursOfGroupsBetween(@Param("groupIds") java.util.Collection<UUID> groupIds,
+                                                 @Param("statuses") java.util.Collection<SessionStatus> statuses,
+                                                 @Param("from") java.time.Instant from,
+                                                 @Param("until") java.time.Instant until);
 }

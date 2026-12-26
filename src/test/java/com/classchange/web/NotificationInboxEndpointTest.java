@@ -50,6 +50,8 @@ import org.springframework.web.context.WebApplicationContext;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,6 +61,7 @@ class NotificationInboxEndpointTest extends AbstractIntegrationTest {
     private static final LocalDate TERM_START = LocalDate.of(2026, 2, 16);
     private static final Instant WELL_AHEAD = Instant.parse("2026-04-14T07:00:00Z");
     private static final UUID INSTRUCTOR = UUID.randomUUID();
+    private static final UUID ANOTHER_INSTRUCTOR = UUID.randomUUID();
 
     @Autowired
     private WebApplicationContext context;
@@ -103,6 +106,10 @@ class NotificationInboxEndpointTest extends AbstractIntegrationTest {
 
     private final List<UUID> enrolled = new ArrayList<>();
     private final List<String> emails = new ArrayList<>();
+
+    private UUID attending;
+
+    private UUID teaching;
 
     @BeforeEach
     @AfterEach
@@ -185,6 +192,137 @@ class NotificationInboxEndpointTest extends AbstractIntegrationTest {
         assertThat(body).doesNotContain(INSTRUCTOR.toString());
     }
 
+    @Test
+    void anAbsenceIsNeitherStruckThroughNorInTheWayOfAnything() throws Exception {
+        announcements.announce(AnnounceChange.of(ChangeType.ABSENCE, aSessionWith(1), INSTRUCTOR,
+                "Conference", null, false, false));
+
+        mvc.perform(get("/api/notifications").header("X-Student-Id", enrolled.getFirst()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].said").value("Your instructor will be away"))
+                .andExpect(jsonPath("$.items[0].struckThrough").value(false))
+                .andExpect(jsonPath("$.items[0].clashesWith").doesNotExist());
+    }
+
+    @Test
+    void aMoveOntoAnotherOfTheirOwnClassesSaysSoOnTheRow() throws Exception {
+        UUID session = aSessionWith(1);
+        ZonedDateTime landsOn = ZonedDateTime.of(LocalDate.of(2026, 4, 16), LocalTime.of(14, 0),
+                SOFIA);
+        alsoAttending("MATH201", "Calculus", landsOn);
+        announcements.announce(new AnnounceChange(ChangeType.RESCHEDULE, session, INSTRUCTOR,
+                "Room flooded", null, false, false, null, landsOn.toInstant(), null, null));
+
+        mvc.perform(get("/api/notifications").header("X-Student-Id", enrolled.getFirst()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].kind").value("RESCHEDULE"))
+                .andExpect(jsonPath("$.items[0].said").value("This class has moved"))
+                .andExpect(jsonPath("$.items[0].struckThrough").value(true))
+                .andExpect(jsonPath("$.items[0].movedTo.localStartTime").value("14:00"))
+                .andExpect(jsonPath("$.items[0].clashesWith.courseCode").value("MATH201"))
+                .andExpect(jsonPath("$.items[0].clashesWith.said")
+                        .value("You already have MATH201 then"));
+    }
+
+    @Test
+    void aMoveThatLandsOnNothingOfTheirsClashesWithNothing() throws Exception {
+        UUID session = aSessionWith(1);
+        Instant landsOn = ZonedDateTime.of(LocalDate.of(2026, 4, 16), LocalTime.of(14, 0), SOFIA)
+                .toInstant();
+        announcements.announce(new AnnounceChange(ChangeType.RESCHEDULE, session, INSTRUCTOR,
+                "Room flooded", null, false, false, null, landsOn, null, null));
+
+        mvc.perform(get("/api/notifications").header("X-Student-Id", enrolled.getFirst()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].movedTo.localStartTime").value("14:00"))
+                .andExpect(jsonPath("$.items[0].clashesWith").doesNotExist());
+    }
+
+    @Test
+    void aCancellationIsStruckThroughAndCarriesACalendarFile() throws Exception {
+        announceTo(1);
+        UUID student = enrolled.getFirst();
+
+        String body = mvc.perform(get("/api/notifications").header("X-Student-Id", student))
+                .andExpect(jsonPath("$.items[0].said").value("This class is cancelled"))
+                .andExpect(jsonPath("$.items[0].struckThrough").value(true))
+                .andExpect(jsonPath("$.items[0].calendar").value(true))
+                .andExpect(jsonPath("$.items[0].arrivedOn").value("2026-03-02"))
+                .andReturn().getResponse().getContentAsString();
+        UUID notice = UUID.fromString(body.split("\"id\":\"")[1].split("\"")[0]);
+
+        mvc.perform(get("/api/notifications/" + notice + "/calendar")
+                        .header("X-Student-Id", student))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/calendar"))
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("DB101-2026-04-14.ics")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "BEGIN:VCALENDAR")));
+    }
+
+    @Test
+    void acknowledgingIsAStepOfItsOwnAfterReading() throws Exception {
+        announceTo(1);
+        UUID student = enrolled.getFirst();
+        String body = mvc.perform(get("/api/notifications").header("X-Student-Id", student))
+                .andReturn().getResponse().getContentAsString();
+        UUID notice = UUID.fromString(body.split("\"id\":\"")[1].split("\"")[0]);
+
+        mvc.perform(post("/api/notifications/" + notice + "/acknowledge")
+                        .header("X-Student-Id", student))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acknowledgedAt").exists())
+                .andExpect(jsonPath("$.readAt").doesNotExist());
+    }
+
+    @Test
+    void aMakeUpClassIsNeverInTheWayOfItself() throws Exception {
+        UUID origin = aSessionWith(1);
+        ZonedDateTime when = ZonedDateTime.of(LocalDate.of(2026, 4, 16), LocalTime.of(14, 0),
+                SOFIA);
+        UUID makeup = sessions.saveAndFlush(new ClassSession(teaching, INSTRUCTOR, when,
+                when.plusMinutes(90), null, SessionStatus.MAKEUP)).getId();
+        announcements.announce(new AnnounceChange(ChangeType.MAKEUP_SCHEDULED, makeup, INSTRUCTOR,
+                "Making up the cancelled hour", null, false, false, null, null, null, origin));
+
+        mvc.perform(get("/api/notifications").header("X-Student-Id", enrolled.getFirst()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].kind").value("MAKEUP_SCHEDULED"))
+                .andExpect(jsonPath("$.items[0].said").value("A make-up class has been added"))
+                .andExpect(jsonPath("$.items[0].struckThrough").value(false))
+                .andExpect(jsonPath("$.items[0].clashesWith").doesNotExist());
+    }
+
+    @Test
+    void aMakeUpOnTopOfAnotherOfTheirClassesSaysSoOnTheRow() throws Exception {
+        UUID origin = aSessionWith(1);
+        ZonedDateTime when = ZonedDateTime.of(LocalDate.of(2026, 4, 16), LocalTime.of(14, 0),
+                SOFIA);
+        alsoAttending("MATH201", "Calculus", when);
+        UUID makeup = sessions.saveAndFlush(new ClassSession(teaching, INSTRUCTOR, when,
+                when.plusMinutes(90), null, SessionStatus.MAKEUP)).getId();
+        announcements.announce(new AnnounceChange(ChangeType.MAKEUP_SCHEDULED, makeup, INSTRUCTOR,
+                "Making up the cancelled hour", null, false, false, null, null, null, origin));
+
+        mvc.perform(get("/api/notifications").header("X-Student-Id", enrolled.getFirst()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].clashesWith.courseCode").value("MATH201"));
+    }
+
+    private void alsoAttending(String code, String title, ZonedDateTime start) {
+        UUID termId = terms.findAll().getFirst().getId();
+        UUID buildingId = buildings.findAll().getFirst().getId();
+        UUID roomId = rooms.saveAndFlush(new Room(code + "-room", buildingId, 40, Set.of()))
+                .getId();
+        UUID courseId = courses.saveAndFlush(new Course(code, title)).getId();
+        UUID seriesId = allSeries.saveAndFlush(new ClassSeries(courseId, ANOTHER_INSTRUCTOR,
+                termId, start.getDayOfWeek(), start.toLocalTime(), Duration.ofMinutes(90), roomId,
+                new LinkedHashSet<>(Set.of(attending)), Set.of())).getId();
+        sessions.saveAndFlush(new ClassSession(seriesId, ANOTHER_INSTRUCTOR, start,
+                start.plusMinutes(90), null, SessionStatus.SCHEDULED));
+    }
+
     private void announceTo(int studentCount) {
         announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION, aSessionWith(studentCount),
                 INSTRUCTOR, "Illness", "Sorry about this", false, false));
@@ -194,6 +332,7 @@ class NotificationInboxEndpointTest extends AbstractIntegrationTest {
         UUID termId = terms.saveAndFlush(new Term("Spring 2026", SOFIA, TERM_START,
                 LocalDate.of(2026, 6, 5))).getId();
         StudentGroup group = groups.saveAndFlush(new StudentGroup("CS-2A", termId, 30));
+        attending = group.getId();
         for (int n = 1; n <= studentCount; n++) {
             Student student = students.saveAndFlush(new Student("s" + n + "@example.edu"));
             memberships.saveAndFlush(new GroupMembership(student, group, TERM_START, null));
@@ -208,6 +347,8 @@ class NotificationInboxEndpointTest extends AbstractIntegrationTest {
         UUID seriesId = allSeries.saveAndFlush(new ClassSeries(courseId, INSTRUCTOR, termId,
                 DayOfWeek.TUESDAY, LocalTime.of(10, 0), Duration.ofMinutes(90), roomId,
                 new LinkedHashSet<>(Set.of(group.getId())), Set.of())).getId();
+
+        teaching = seriesId;
 
         ZonedDateTime start = WELL_AHEAD.atZone(SOFIA);
         UUID bookingId = bookings.saveAndFlush(new RoomBooking(roomId, start.toInstant(),

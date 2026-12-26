@@ -326,6 +326,35 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
                 : content.toString());
     }
 
+    @Test
+    void addingItToTheCalendarHandsBackTheFileTheEmailCarried() throws Exception {
+        announceAndDispatch();
+        MimeMessage sent = Arrays.stream(MAIL.getReceivedMessages())
+                .filter(message -> addressOf(message).equals("s1@example.edu"))
+                .findFirst()
+                .orElseThrow();
+        Map<String, String> parts = new LinkedHashMap<>();
+        collectLeaves(sent, parts);
+        String emailed = parts.entrySet().stream()
+                .filter(part -> part.getKey().startsWith("text/calendar"))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no calendar part in " + parts.keySet()));
+
+        UUID student = students.findAll().getFirst().getId();
+        String inbox = mvc.perform(get("/api/notifications").header("X-Student-Id", student))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String notice = inbox.split("\"id\":\"")[1].split("\"")[0];
+
+        String served = mvc.perform(get("/api/notifications/" + notice + "/calendar")
+                        .header("X-Student-Id", student))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(served.replace("\r\n", "\n")).isEqualTo(emailed.replace("\r\n", "\n"));
+    }
+
     private UUID announceAndDispatch() {
         UUID session = aSessionWith(1);
         announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION, session, instructor,

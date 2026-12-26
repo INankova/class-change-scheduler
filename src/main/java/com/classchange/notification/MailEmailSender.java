@@ -68,8 +68,9 @@ class MailEmailSender implements EmailSender {
             helper.setSubject(body.subject());
             helper.setText(body.text(), body.html());
             for (Noticed item : items) {
-                NoticeCalendar.of(item.kind(), item.facts(), domainOf(from), stamp)
-                        .ifPresent(ics -> attach(helper, nameFor(item), ics));
+                NoticeCalendar.of(item.kind(), item.facts(), NoticeCalendar.domainOf(from), stamp)
+                        .ifPresent(ics -> attach(helper,
+                                NoticeCalendar.nameFor(item.facts()), ics));
             }
         } catch (jakarta.mail.MessagingException e) {
             throw new IllegalStateException("the notice could not be turned into an email", e);
@@ -85,10 +86,6 @@ class MailEmailSender implements EmailSender {
         }
     }
 
-    private static String nameFor(Noticed item) {
-        return item.facts().courseCode() + "-" + item.facts().localDate() + ".ics";
-    }
-
     private static void attach(MimeMessageHelper helper, String name, String ics) {
         try {
             helper.addAttachment(name,
@@ -97,10 +94,6 @@ class MailEmailSender implements EmailSender {
         } catch (jakarta.mail.MessagingException e) {
             throw new IllegalStateException("the calendar file could not be attached", e);
         }
-    }
-
-    private static String domainOf(String address) {
-        return address.substring(address.indexOf('@') + 1);
     }
 
     private String addressOf(Notification notice) {

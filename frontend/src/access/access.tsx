@@ -42,9 +42,18 @@ async function answered(who: WhoIsAsking, path: string, init: RequestInit): Prom
   return answer;
 }
 
+export function streamOf(who: WhoIsAsking, path: string): EventSource {
+  const named = who.role === "instructor" ? "instructorId" : "studentId";
+  return new EventSource(`${path}?${named}=${encodeURIComponent(who.id)}`);
+}
+
 export async function request<T>(who: WhoIsAsking, path: string,
                                  init: RequestInit = {}): Promise<T> {
   return (await (await answered(who, path, init)).json()) as T;
+}
+
+export async function fileFrom(who: WhoIsAsking, path: string): Promise<Blob> {
+  return await (await answered(who, path, {})).blob();
 }
 
 export async function send(who: WhoIsAsking, path: string,

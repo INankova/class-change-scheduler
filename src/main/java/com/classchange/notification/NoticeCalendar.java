@@ -22,12 +22,25 @@ final class NoticeCalendar {
     private NoticeCalendar() {
     }
 
+    static boolean isThereOneFor(NotificationKind kind, NoticePayload facts) {
+        return facts.sessionId() != null
+                && (kind != NotificationKind.RESCHEDULE || facts.movedTo() != null);
+    }
+
+    static String domainOf(String address) {
+        return address.substring(address.indexOf('@') + 1);
+    }
+
+    static String nameFor(NoticePayload facts) {
+        return facts.courseCode() + "-" + facts.localDate() + ".ics";
+    }
+
     static Optional<String> of(NotificationKind kind, NoticePayload facts, String domain,
                                Instant stamp) {
-        NewTime moved = kind == NotificationKind.RESCHEDULE ? facts.movedTo() : null;
-        if (facts.sessionId() == null || (kind == NotificationKind.RESCHEDULE && moved == null)) {
+        if (!isThereOneFor(kind, facts)) {
             return Optional.empty();
         }
+        NewTime moved = kind == NotificationKind.RESCHEDULE ? facts.movedTo() : null;
         ZoneId zone = ZoneId.of(facts.zoneId());
         LocalDate date = LocalDate.parse(moved == null ? facts.localDate() : moved.localDate());
         LocalDateTime start = LocalDateTime.of(date, LocalTime.parse(
