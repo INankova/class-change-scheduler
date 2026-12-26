@@ -21,10 +21,12 @@ public class DeliveryAttempt {
     private final EmailSender sender;
     private final Backoff backoff;
     private final Clock clock;
+    private final DeliveryMetrics metrics;
 
     DeliveryAttempt(NotificationDeliveryRepository deliveries,
                     SuppressedAddressRepository suppressed, EmailSender sender, Backoff backoff,
-                    Clock clock) {
+                    Clock clock, DeliveryMetrics metrics) {
+        this.metrics = metrics;
         this.deliveries = deliveries;
         this.suppressed = suppressed;
         this.sender = sender;
@@ -45,8 +47,10 @@ public class DeliveryAttempt {
             sender.send(waiting.stream().map(NotificationDelivery::getNotificationId).toList(),
                     waiting.getFirst().isReminder());
             waiting.forEach(delivery -> delivery.sent(now));
+            metrics.wentOut(waiting.size());
         } catch (EmailRefusedForeverException e) {
             waiting.forEach(delivery -> delivery.bounced(now, e.getMessage()));
+            metrics.cameBackForGood(waiting.size());
             rememberTheDeadAddress(e, now);
             log.error("{} will not take email, so {} notice(s) stop here: {}", e.getAddress(),
                     waiting.size(), e.getMessage());
@@ -68,9 +72,13 @@ public class DeliveryAttempt {
     private void tryAgainOrStop(NotificationDelivery delivery, Instant now, String reason) {
         int attemptsIncludingThisOne = delivery.getAttempts() + 1;
         backoff.nextAttempt(attemptsIncludingThisOne, now).ifPresentOrElse(
-                retryAt -> delivery.failedButWillBeTriedAgain(now, retryAt, reason),
+                retryAt -> {
+                    delivery.failedButWillBeTriedAgain(now, retryAt, reason);
+                    metrics.willBeTriedAgain();
+                },
                 () -> {
                     delivery.givenUpOn(now, reason);
+                    metrics.givenUpOn();
                     log.error("notice {} was not emailed after {} attempts, giving up: {}",
                             delivery.getNotificationId(), attemptsIncludingThisOne, reason);
                 });

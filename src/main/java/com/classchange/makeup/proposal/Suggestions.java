@@ -16,6 +16,7 @@ import com.classchange.makeup.Ladder;
 import com.classchange.makeup.Outcome;
 import com.classchange.makeup.Preset;
 import com.classchange.makeup.Relaxation;
+import io.micrometer.core.instrument.Timer;
 import com.classchange.makeup.SuggestionPolicy;
 import com.classchange.makeup.policy.Policies;
 import org.springframework.stereotype.Service;
@@ -32,8 +33,11 @@ public class Suggestions {
     private final Snapshots snapshots;
     private final Policies policies;
     private final Proposals proposals;
+    private final SuggestionMetrics metrics;
 
-    public Suggestions(Snapshots snapshots, Policies policies, Proposals proposals) {
+    public Suggestions(Snapshots snapshots, Policies policies, Proposals proposals,
+                       SuggestionMetrics metrics) {
+        this.metrics = metrics;
         this.snapshots = snapshots;
         this.policies = policies;
         this.proposals = proposals;
@@ -43,8 +47,10 @@ public class Suggestions {
     public Proposed propose(UUID announcementId, UUID sessionId, Preset preset, Instant asked) {
         SuggestionPolicy asTimetabled = policies.current(preset);
 
+        Timer.Sample watching = metrics.started();
         Outcome outcome = Ladder.climb(
                 loosened -> attemptWith(sessionId, asTimetabled, loosened, asked), asked);
+        metrics.whatItCameBackWith(watching, outcome);
 
         if (outcome instanceof Outcome.Found found) {
             return Proposed.of(outcome, proposals.record(announcementId, found, asked));

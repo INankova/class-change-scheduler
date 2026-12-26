@@ -35,10 +35,13 @@ public class TakesTheRoom {
     private final ClassSessionRepository sessions;
     private final ClassSeriesRepository allSeries;
     private final RoomRepository rooms;
+    private final ConfirmationMetrics metrics;
 
     TakesTheRoom(StillStands stillStands, Proposals proposals, AnnouncementService announcements,
                  RoomBookingService bookings, ClassSessionRepository sessions,
-                 ClassSeriesRepository allSeries, RoomRepository rooms) {
+                 ClassSeriesRepository allSeries, RoomRepository rooms,
+                 ConfirmationMetrics metrics) {
+        this.metrics = metrics;
         this.stillStands = stillStands;
         this.proposals = proposals;
         this.announcements = announcements;
@@ -58,6 +61,7 @@ public class TakesTheRoom {
         ClassSeries series = allSeries.findById(origin.getSeriesId()).orElseThrow();
         UUID makeupSession = takeTheRoomAndMakeTheSession(announcementId, chosen, origin, series);
         proposals.confirm(chosen.proposalId(), candidateId, makeupSession, asked);
+        metrics.theyTook(chosen);
         announcements.makeupConfirmed(announcementId, asMovedTo(chosen, series));
         return makeupSession;
     }

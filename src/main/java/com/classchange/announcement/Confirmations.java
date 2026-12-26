@@ -14,9 +14,11 @@ public class Confirmations {
     private final TakesTheRoom takesTheRoom;
     private final Suggestions suggestions;
     private final AnnouncementService announcements;
+    private final ConfirmationMetrics metrics;
 
     public Confirmations(TakesTheRoom takesTheRoom, Suggestions suggestions,
-                         AnnouncementService announcements) {
+                         AnnouncementService announcements, ConfirmationMetrics metrics) {
+        this.metrics = metrics;
         this.takesTheRoom = takesTheRoom;
         this.suggestions = suggestions;
         this.announcements = announcements;
@@ -28,6 +30,7 @@ public class Confirmations {
             return new Confirmation.Confirmed(
                     takesTheRoom.take(announcementId, instructorId, candidateId, asked));
         } catch (StaleProposalException lost) {
+            metrics.theSlotWasGone();
             ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
             return new Confirmation.Stale(lost.getInTheWay(),
                     suggestions.propose(announcementId, mine.getSessionId(), preset, asked));
