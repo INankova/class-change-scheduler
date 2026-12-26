@@ -8,7 +8,7 @@ import { MONDAY, aWeekOf, anHour, announcedAs } from "../test/anHour";
 import type { WeekResponse, WeekSession } from "../api/contract";
 
 function Address() {
-  return <output data-testid="address">{useLocation().search}</output>;
+  return <output data-testid="address">{useLocation().pathname}{useLocation().search}</output>;
 }
 
 function showing(week: WeekResponse, at = `/week?from=${MONDAY}`) {
@@ -115,6 +115,23 @@ describe("the week an instructor opens on", () => {
     expect(within(popover).getByRole("link", { name: "Pick a make-up time" }))
       .toHaveAttribute("href", "/announcements/bbbbbbbb-0000-0000-0000-000000000001/make-up");
     expect(within(popover).queryByRole("link", { name: "Report a change" })).toBeNull();
+  });
+
+  it("opens who has heard from the badge on the hour", async () => {
+    const told = anHour("2026-04-14", "10:00", {
+      status: "CANCELLED",
+      change: announcedAs("TROUBLE", "2 of 3 could not be emailed"),
+    });
+    showing(aWeekOf(told));
+
+    await userEvent.click(await hour(told));
+    const popover = await screen.findByRole("dialog");
+
+    await userEvent.click(within(popover).getByRole("link",
+      { name: "2 of 3 could not be emailed: see who has heard" }));
+
+    expect(screen.getByTestId("address"))
+      .toHaveTextContent("/announcements/bbbbbbbb-0000-0000-0000-000000000001/delivery");
   });
 
   it("keeps which week is on screen in the address", async () => {

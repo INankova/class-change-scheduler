@@ -103,3 +103,13 @@ export type CalendarsResponse = Instead<AlwaysSent<Schemas["CalendarsResponse"]>
   teachingHours: Span[];
   calendars: Calendar[];
 }>;
+
+export type Unread = AlwaysSent<Schemas["Unread"]>;
+
+export type FailedDelivery = AlwaysSent<Schemas["Failed"]>;
+
+export type DeliveryReport = Instead<AlwaysSent<Schemas["DeliveryResponse"]>, {
+  notifiedAt: string | null;
+  unread: Unread[];
+  failed: FailedDelivery[];
+}>;

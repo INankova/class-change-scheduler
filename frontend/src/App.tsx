@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router";
 import RequiresAccess from "./access/RequiresAccess";
 import SignIn from "./access/SignIn";
+import Delivery from "./screens/Delivery";
 import InstructorWeek from "./screens/InstructorWeek";
 import MakeUp from "./screens/MakeUp";
 import ReportChange from "./screens/ReportChange";
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/week" element={<InstructorWeek />} />
         <Route path="/sessions/:sessionId/report" element={<ReportChange />} />
         <Route path="/announcements/:announcementId/make-up" element={<MakeUp />} />
+        <Route path="/announcements/:announcementId/delivery" element={<Delivery />} />
       </Route>
       <Route element={<RequiresAccess role="student" />}>
         <Route path="/inbox" element={<StudentInbox />} />

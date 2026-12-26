@@ -31,10 +31,13 @@ class AnnouncementController {
 
     private final AnnouncementService announcements;
     private final AnnouncementDelivery delivery;
+    private final DeliveryView view;
 
-    AnnouncementController(AnnouncementService announcements, AnnouncementDelivery delivery) {
+    AnnouncementController(AnnouncementService announcements, AnnouncementDelivery delivery,
+                           DeliveryView view) {
         this.announcements = announcements;
         this.delivery = delivery;
+        this.view = view;
     }
 
     @PostMapping
@@ -63,9 +66,7 @@ class AnnouncementController {
                               @PathVariable UUID announcementId) {
         ChangeAnnouncement announcement = announcements.mine(announcementId, instructorId);
         DeliveryReport report = delivery.of(announcement.getId());
-        return new DeliveryResponse(announcement.getNotifiedAt(), report.notified(), report.read(),
-                report.acknowledged(), report.emailFailed(), report.emailNotSent(),
-                report.unread());
+        return view.of(announcement, report);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

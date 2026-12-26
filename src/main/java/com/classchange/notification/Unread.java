@@ -2,5 +2,5 @@ package com.classchange.notification;
 
 import java.util.UUID;
 
-public record Unread(UUID studentId, String email) {
+public record Unread(UUID studentId, String name, String email) {
 }

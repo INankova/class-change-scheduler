@@ -132,13 +132,42 @@ class AnnouncementEndpointTest extends AbstractIntegrationTest {
                         .header("X-Instructor-Id", INSTRUCTOR))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.notifiedAt").value("2026-03-02T09:00:00Z"))
+                .andExpect(jsonPath("$.heard").value("NOBODY_YET"))
+                .andExpect(jsonPath("$.said").value("None of the 2 have opened it yet"))
                 .andExpect(jsonPath("$.notified").value(2))
                 .andExpect(jsonPath("$.read").value(0))
                 .andExpect(jsonPath("$.acknowledged").value(0))
-                .andExpect(jsonPath("$.emailFailed").value(0))
-                .andExpect(jsonPath("$.emailNotSent").value(0))
+                .andExpect(jsonPath("$.failed").isEmpty())
                 .andExpect(jsonPath("$.unread.length()").value(2))
+                .andExpect(jsonPath("$.unread[0].name").value("s1"))
                 .andExpect(jsonPath("$.unread[0].email").value("s1@example.edu"));
+    }
+
+    @Test
+    void anEmailThatCouldNotBeDeliveredLeadsTheReportWithItsReason() throws Exception {
+        String announcementId = announce(aSessionWith(2));
+        couldNotBeEmailed(announcementId, "s1@example.edu", "550 no such user");
+
+        mvc.perform(get("/api/announcements/{id}/delivery", announcementId)
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.heard").value("TROUBLE"))
+                .andExpect(jsonPath("$.said").value("1 student could not be emailed"))
+                .andExpect(jsonPath("$.failed.length()").value(1))
+                .andExpect(jsonPath("$.failed[0].name").value("s1"))
+                .andExpect(jsonPath("$.failed[0].email").value("s1@example.edu"))
+                .andExpect(jsonPath("$.failed[0].reason").value("550 no such user"))
+                .andExpect(jsonPath("$.unread.length()").value(2));
+    }
+
+    private void couldNotBeEmailed(String announcementId, String email, String reason) {
+        jdbc.update("""
+                UPDATE notification_delivery SET status = 'BOUNCED', failure_reason = ?
+                WHERE channel = 'EMAIL' AND notification_id = (
+                    SELECT n.id FROM notification n
+                      JOIN student s ON s.id = n.recipient_student_id
+                    WHERE n.announcement_id = ?::uuid AND s.email = ?)
+                """, reason, announcementId, email);
     }
 
     @Test
