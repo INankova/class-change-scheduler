@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.classchange.makeup.Outcome;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,20 +13,28 @@ import org.springframework.transaction.annotation.Transactional;
 public class Proposals {
 
     private final StoredProposalRepository stored;
+    private final EntityManager entities;
 
-    public Proposals(StoredProposalRepository stored) {
+    public Proposals(StoredProposalRepository stored, EntityManager entities) {
         this.stored = stored;
+        this.entities = entities;
     }
 
     @Transactional
     public StoredProposal record(UUID announcementId, Outcome.Found found, Instant generatedAt) {
-        return stored.saveAndFlush(new StoredProposal(announcementId, found, generatedAt));
+        return write(new StoredProposal(announcementId, found, generatedAt));
     }
 
     @Transactional
     public StoredProposal recordByHand(UUID announcementId, Outcome.Found found,
                                        Instant generatedAt) {
-        return stored.saveAndFlush(new StoredProposal(announcementId, found, generatedAt, true));
+        return write(new StoredProposal(announcementId, found, generatedAt, true));
+    }
+
+    private StoredProposal write(StoredProposal fresh) {
+        entities.persist(fresh);
+        entities.flush();
+        return fresh;
     }
 
     @Transactional
