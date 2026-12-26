@@ -11,12 +11,13 @@ import {
 import type { Pick } from "../api/feasibility";
 import {
   asAFraction, theRestOfTheRanking, theWholeBreakdown, useSuggestions, whatBlockedIt,
-  whenTheSlotRuns,
+  whatWasTried, whenTheSlotRuns,
 } from "../api/suggestions";
 import { weekSpoken } from "../api/schedule";
 import { mondayOf, weekAfter } from "../api/week";
 import ConfirmBar from "./ConfirmBar";
 import PickedHour from "./PickedHour";
+import NothingFits from "./NothingFits";
 import SlotCard from "./SlotCard";
 import UndoToast from "./UndoToast";
 import WeekOverlay from "./WeekOverlay";
@@ -104,6 +105,13 @@ export default function MakeUp() {
   function pickTheHour(date: string, startTime: string) {
     setRefused(null);
     setPick({ date, startTime });
+  }
+
+  function pickAt(date: string, startTime: string) {
+    setRefused(null);
+    setPick({ date, startTime });
+    setStepped(mondayOf(new Date(`${date}T00:00:00Z`)));
+    setPicking(true);
   }
 
   function pickYourOwnHour() {
@@ -304,7 +312,11 @@ export default function MakeUp() {
                   </ul>
 
                   {suggestions.data !== undefined && shown.length === 0 && (
-                    <p className="text-sm text-slate-600">Nothing fits yet.</p>
+                    <NothingFits
+                      answer={suggestions.data}
+                      onPickAt={pickAt}
+                      onPickYourOwn={pickYourOwnHour}
+                    />
                   )}
 
                   {stillOnOffer !== null && suggestions.data !== undefined && sent === null && (
@@ -317,22 +329,24 @@ export default function MakeUp() {
                     />
                   )}
 
-                  <button
-                    type="button"
-                    aria-expanded={showingTheRest}
-                    onClick={() => { setShowingTheRest(!showingTheRest); }}
-                    className="mt-4 rounded-md border border-slate-900 px-4 py-2 text-sm
-                      font-medium"
-                  >
-                    None of these work?
-                  </button>
+                  {shown.length > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={showingTheRest}
+                      onClick={() => { setShowingTheRest(!showingTheRest); }}
+                      className="mt-4 rounded-md border border-slate-900 px-4 py-2 text-sm
+                        font-medium"
+                    >
+                      None of these work?
+                    </button>
+                  )}
 
                   {showingTheRest && suggestions.data !== undefined && (
                     <section aria-label="What else there is" className="mt-3 text-sm">
-                      {suggestions.data.relaxationsApplied.length > 0 && (
+                      {whatWasTried(suggestions.data).length > 0 && (
                         <p className="text-slate-600">
-                          To get this far the search {suggestions.data.relaxationsApplied
-                            .map((relaxed) => relaxed.said).join(", and ")}.
+                          To get this far the search
+                          {" "}{whatWasTried(suggestions.data).join(", and ")}.
                         </p>
                       )}
                       {suggestions.data.limitingFactor !== null && (

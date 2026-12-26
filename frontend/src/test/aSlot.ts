@@ -26,6 +26,29 @@ export function aSlot(candidateId: string, date: string, canAttend = 3): Suggest
   };
 }
 
+export function aSplitSlot(candidateId: string): SuggestedSlot {
+  return {
+    ...aSlot(candidateId, "2026-03-03"),
+    halves: [
+      {
+        date: "2026-03-03",
+        startsAt: "10:00",
+        endsAt: "10:45",
+        roomId: THE_ROOM,
+        roomCode: "N-101",
+      },
+      {
+        date: "2026-03-05",
+        startsAt: "10:00",
+        endsAt: "10:45",
+        roomId: THE_ROOM,
+        roomCode: "N-101",
+      },
+    ],
+    relaxations: [{ kind: "TWO_HALF_SESSIONS", said: "split the class into two halves" }],
+  };
+}
+
 export function anAnswerWith(...shown: SuggestedSlot[]): SuggestionsResponse {
   return {
     shown,
@@ -56,6 +79,20 @@ export function nothingFits(said: string, ...near: WhatBlockedIt[]): Suggestions
     limitingFactor: { blockers: ["ROOM"], said, slotsItWouldFree: 12 },
     nearMisses: near,
     whoWillHear: { students: 58, yourMessage: null },
+  };
+}
+
+export function afterTheWholeLadder(answer: SuggestionsResponse): SuggestionsResponse {
+  return {
+    ...answer,
+    relaxationsApplied: [
+      { kind: "LONGER_WINDOW", said: "looked further ahead than usual" },
+      { kind: "LATER_TEACHING_HOURS", said: "taught later into the evening" },
+      { kind: "LOWER_ATTENDANCE_FLOOR", said: "settled for fewer students" },
+      { kind: "CAPACITY_FOR_THOSE_WHO_CAN_COME", said: "sized the room for those who can come" },
+      { kind: "ONLY_REQUIRED_FEATURES", said: "asked only for what the class needs" },
+      { kind: "TWO_HALF_SESSIONS", said: "split the class into two halves" },
+    ],
   };
 }
 

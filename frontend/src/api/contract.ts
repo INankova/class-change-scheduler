@@ -21,6 +21,8 @@ export type RankedSlot = AlwaysSent<Schemas["RankedSlot"]>;
 
 export type Relaxed = AlwaysSent<Schemas["Relaxed"]>;
 
+export type RelaxationKind = Relaxed["kind"];
+
 export type BlockingDetail = AlwaysSent<Schemas["BlockingDetail"]>;
 
 export type LimitingFactor = AlwaysSent<Schemas["LimitingFactor"]>;

@@ -4,7 +4,7 @@ import { request, useWhoIsAsking } from "../access/access";
 import { cacheKeys } from "./keys";
 import { shortDate } from "./week";
 import type {
-  Half, Preset, RankedSlot, SuggestedSlot, SuggestionsResponse, WhatBlockedIt,
+  Half, Preset, RankedSlot, RelaxationKind, SuggestedSlot, SuggestionsResponse, WhatBlockedIt,
 } from "./contract";
 
 export function useSuggestions(announcementId: string,
@@ -62,6 +62,27 @@ export function whatBlockedIt(miss: WhatBlockedIt): string {
     ? detail.said
     : `${detail.said} (${detail.names.join(", ")})`);
   return `${shortDate(miss.date)}, ${miss.startsAt} — ${inTheWay.join("; ")}`;
+}
+
+export const RUNGS = [
+  "LONGER_WINDOW",
+  "LATER_TEACHING_HOURS",
+  "LOWER_ATTENDANCE_FLOOR",
+  "CAPACITY_FOR_THOSE_WHO_CAN_COME",
+  "ONLY_REQUIRED_FEATURES",
+  "TWO_HALF_SESSIONS",
+] as const satisfies readonly RelaxationKind[];
+
+export const everyRungIsListed: [Exclude<RelaxationKind, (typeof RUNGS)[number]>] extends [never]
+  ? true : never = true;
+
+export function whatWasTried(answer: SuggestionsResponse): string[] {
+  return answer.relaxationsApplied.map((relaxed) => relaxed.said);
+}
+
+export function nothingLeftToLoosen(answer: SuggestionsResponse): boolean {
+  const applied = new Set(answer.relaxationsApplied.map((relaxed) => relaxed.kind));
+  return RUNGS.every((rung) => applied.has(rung));
 }
 
 export function theRestOfTheRanking(answer: SuggestionsResponse): RankedSlot[] {

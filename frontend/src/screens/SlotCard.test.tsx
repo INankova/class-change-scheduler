@@ -5,7 +5,7 @@ import { Route, Routes } from "react-router";
 import MakeUp from "./MakeUp";
 import { ANNOUNCEMENT, AN_INSTRUCTOR, show, signedInAs } from "../test/render";
 import {
-  aNearMiss, aSlot, anAnswerWith, answeringBoth, keptAway, nothingFits,
+  aSlot, aSplitSlot, anAnswerWith, answeringBoth, keptAway,
 } from "../test/aSlot";
 import { urlOf } from "../test/fetching";
 import type { SuggestionsResponse } from "../api/contract";
@@ -172,6 +172,25 @@ describe("the five options", () => {
   });
 });
 
+describe("a class split in two", () => {
+  beforeEach(() => { signedInAs(AN_INSTRUCTOR); });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    signedInAs(null);
+  });
+
+  it("is one choice with both halves on it, not two choices", async () => {
+    answering(anAnswerWith(aSplitSlot("c1")));
+    at();
+
+    const cards = await screen.findAllByRole("option");
+
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toHaveTextContent("Tue 3, 10:00–10:45 · N-101"
+      + " + Thu 5, 10:00–10:45 · N-101");
+  });
+});
+
 describe("when none of these work", () => {
   beforeEach(() => { signedInAs(AN_INSTRUCTOR); });
   afterEach(() => {
@@ -207,23 +226,5 @@ describe("when none of these work", () => {
       "To get this far the search looked further ahead than usual.")).toBeVisible();
     expect(within(panel).getByText("The rest of the ranking")).toBeVisible();
     expect(within(panel).getAllByRole("listitem")).toHaveLength(1);
-  });
-
-  it("names what is in the way when nothing fits at all", async () => {
-    answering(nothingFits("One thing is in the way: no room of the right size is free."
-      + " Relaxing it would free 12 slots.",
-    aNearMiss("2026-03-05", "14:00", "the groups are in another class", "CS-2A", "CS-2B")));
-    at();
-
-    expect(await screen.findByText("Nothing fits yet.")).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "None of these work?" }));
-
-    const panel = screen.getByRole("region", { name: "What else there is" });
-    expect(within(panel).getByText("One thing is in the way:"
-      + " no room of the right size is free. Relaxing it would free 12 slots.")).toBeVisible();
-    expect(within(panel).getByText(
-      "Thu 5, 14:00 — the groups are in another class (CS-2A, CS-2B)")).toBeVisible();
-    expect(within(panel).getByText("To get this far the search looked further ahead than usual,"
-      + " and split the class into two halves.")).toBeVisible();
   });
 });
