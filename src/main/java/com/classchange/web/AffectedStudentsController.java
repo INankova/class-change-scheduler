@@ -2,6 +2,7 @@ package com.classchange.web;
 
 import java.util.UUID;
 
+import com.classchange.announcement.HowManyNotices;
 import com.classchange.scheduling.AffectedAudience;
 import com.classchange.scheduling.AffectedStudentsService;
 import com.classchange.scheduling.UnknownSessionException;
@@ -25,7 +26,8 @@ class AffectedStudentsController {
     AffectedStudentsResponse ofSession(@PathVariable UUID sessionId) {
         AffectedAudience audience = affected.forSession(sessionId);
         return new AffectedStudentsResponse(audience.sessionId(), audience.on(), audience.groups(),
-                audience.distinctCount());
+                audience.distinctCount(),
+                HowManyNotices.forOneAnnouncement(audience.distinctCount(), null));
     }
 
     @ExceptionHandler(UnknownSessionException.class)

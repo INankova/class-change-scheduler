@@ -5,7 +5,9 @@ import {
   KINDS, REASONS, canNameCover, looksForMakeupSlots, needsAClassItMakesUpFor,
   needsATimeToMoveTo, saidBy, useAnnounce,
 } from "../api/announce";
-import { useAffected, useAwaitingMakeup, useSession, whoItReaches } from "../api/session";
+import {
+  useAffected, useAwaitingMakeup, useSession, whatGoesOut, whoItReaches,
+} from "../api/session";
 import { spokenDate } from "../api/week";
 import type { ChangeType } from "../api/contract";
 
@@ -208,6 +210,9 @@ export default function ReportChange() {
         {affected.isPending && "Counting who this reaches…"}
         {affected.isError && "Who this reaches could not be counted."}
         {affected.data !== undefined && whoItReaches(affected.data)}
+        {affected.data !== undefined && affected.data.groups.length > 0 && (
+          <span className="mt-1 block text-slate-600">{whatGoesOut(affected.data)}</span>
+        )}
       </p>
 
       {announce.isError && (

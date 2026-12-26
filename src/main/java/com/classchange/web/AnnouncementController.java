@@ -11,6 +11,7 @@ import com.classchange.announcement.NothingToRemindAboutException;
 import com.classchange.announcement.NothingToWithdrawException;
 import com.classchange.announcement.RemindedTooRecentlyException;
 import com.classchange.announcement.ShortNoticeException;
+import com.classchange.announcement.TooMuchAtOnceException;
 import com.classchange.announcement.UnknownAnnouncementException;
 import com.classchange.announcement.WithdrawalTooLateException;
 import com.classchange.notification.AnnouncementDelivery;
@@ -102,5 +103,11 @@ class AnnouncementController {
     @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
     Refusal tooSoon(RemindedTooRecentlyException e) {
         return new Refusal(view.notAgainUntil(e.getCanRemindFrom()));
+    }
+
+    @ExceptionHandler(TooMuchAtOnceException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    Refusal tooMuch(TooMuchAtOnceException e) {
+        return new Refusal(view.roomAgainIn(e.getPlainly(), e.getRoomAgainAt()));
     }
 }

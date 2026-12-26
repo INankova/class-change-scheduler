@@ -110,7 +110,7 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
         OneSessionNobodyCanResolve.broken = null;
         jdbc.execute("""
                 TRUNCATE suppressed_address, notification_delivery, notification,
-                         change_announcement, class_session, class_series_group,
+                         announcement_journal, change_announcement, class_session, class_series_group,
                          class_series_feature, class_series, course, room_booking, room_feature,
                          room, building_travel, building, academic_calendar, term,
                          group_membership, student, student_group, instructor
@@ -181,10 +181,10 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
         FailsAfterWriting(AffectedStudentsService affected, ClassSessionRepository sessions,
                           ChangeAnnouncementRepository announcements,
                           ApplicationEventPublisher events, RoomRepository rooms,
-                          RoomBookingService bookings, Proposals proposals, Clock clock,
-                          Duration makeupHold, Duration remindAgainAfter) {
-            super(affected, sessions, announcements, events, rooms, bookings, proposals, clock,
-                    makeupHold, remindAgainAfter);
+                          RoomBookingService bookings, Proposals proposals, Journal journal,
+                          Clock clock, Duration makeupHold, Duration remindAgainAfter) {
+            super(affected, sessions, announcements, events, rooms, bookings, proposals, journal,
+                    clock, makeupHold, remindAgainAfter);
         }
 
         @Override
@@ -206,12 +206,12 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
         AnnouncementService unreliableRelease(AffectedStudentsService affected,
                 ClassSessionRepository sessions, ChangeAnnouncementRepository announcements,
                 ApplicationEventPublisher events, RoomRepository rooms,
-                RoomBookingService bookings, Proposals proposals, Clock clock,
+                RoomBookingService bookings, Proposals proposals, Journal journal, Clock clock,
                 @Value("${classchange.notification.makeup-hold}") Duration makeupHold,
                 @Value("${classchange.notification.reminder-min-interval}")
                 Duration remindAgainAfter) {
             return new FailsAfterWriting(affected, sessions, announcements, events, rooms,
-                    bookings, proposals, clock, makeupHold, remindAgainAfter);
+                    bookings, proposals, journal, clock, makeupHold, remindAgainAfter);
         }
     }
 }
