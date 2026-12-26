@@ -29,6 +29,10 @@ describe("identity lives in one layer", () => {
   it.each(outside.filter((path) => !path.includes("test")))("%s calls no fetch", (path) => {
     expect(readFileSync(path, "utf8")).not.toMatch(/\bfetch\s*\(/);
   });
+
+  it.each(outside.filter((path) => !path.includes("test")))("%s opens no stream", (path) => {
+    expect(readFileSync(path, "utf8")).not.toMatch(/new EventSource\s*\(/);
+  });
 });
 
 describe("state is React and the URL, not a store", () => {

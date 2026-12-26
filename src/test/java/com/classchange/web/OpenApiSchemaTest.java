@@ -46,6 +46,8 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
                 .contains("/api/sessions/{sessionId}", "/api/instructors/me/awaiting-makeup",
                         "/api/announcements/{announcementId}/calendars",
                         "/api/announcements/{announcementId}/delivery",
+                        "/api/notifications/{notificationId}/calendar",
+                        "/api/notifications/stream",
                         "/api/announcements/{announcementId}/makeup-suggestions/{candidateId}"
                                 + "/confirm");
         assertThat(api.at("/components/schemas").fieldNames()).toIterable()
@@ -54,6 +56,7 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
                         "AffectedStudentsResponse", "Relaxed", "BlockingDetail",
                         "LimitingFactor", "WhatBlockedIt", "CalendarsResponse", "Calendar",
                         "Span", "WhoWillHear", "ConfirmedMakeup", "StaleProposal",
-                        "DeliveryResponse", "Unread", "Failed");
+                        "DeliveryResponse", "Unread", "Failed", "InboxResponse", "InboxCard",
+                        "Clash", "NewTime");
     }
 }

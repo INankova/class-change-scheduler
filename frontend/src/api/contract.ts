@@ -113,3 +113,25 @@ export type DeliveryReport = Instead<AlwaysSent<Schemas["DeliveryResponse"]>, {
   unread: Unread[];
   failed: FailedDelivery[];
 }>;
+
+export type Clash = AlwaysSent<Schemas["Clash"]>;
+
+export type NewTime = Instead<AlwaysSent<Schemas["NewTime"]>, {
+  roomCode: string | null;
+}>;
+
+export type InboxCard = Instead<AlwaysSent<Schemas["InboxCard"]>, {
+  roomCode: string | null;
+  reason: string | null;
+  instructorMessage: string | null;
+  readAt: string | null;
+  acknowledgedAt: string | null;
+  movedTo: NewTime | null;
+  clashesWith: Clash | null;
+}>;
+
+export type NoticeKind = InboxCard["kind"];
+
+export type InboxResponse = Instead<AlwaysSent<Schemas["InboxResponse"]>, {
+  items: InboxCard[];
+}>;

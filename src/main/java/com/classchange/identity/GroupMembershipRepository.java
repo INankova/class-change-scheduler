@@ -38,4 +38,14 @@ public interface GroupMembershipRepository extends JpaRepository<GroupMembership
                                                 @Param("exceptGroups") Collection<UUID> exceptGroups,
                                                 @Param("from") LocalDate from,
                                                 @Param("to") LocalDate to);
+
+    @Query("""
+            SELECT DISTINCT m.group.id
+            FROM GroupMembership m
+            WHERE m.student.id = :studentId
+              AND m.validFrom <= :to
+              AND (m.validTo IS NULL OR m.validTo >= :from)
+            """)
+    List<UUID> findGroupIdsOf(@Param("studentId") UUID studentId,
+                              @Param("from") LocalDate from, @Param("to") LocalDate to);
 }
