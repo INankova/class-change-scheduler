@@ -96,7 +96,13 @@ export default function WeekHour({ session, column, open, onOpen, onClose }: {
           ) : (
             <>
               <p className="mt-2">{change.said}{change.reason !== null && `: ${change.reason}`}</p>
-              <p className="text-slate-600">{change.notified.said}</p>
+              <Link
+                to={`/announcements/${change.announcementId}/delivery`}
+                className="text-sky-700 underline"
+              >
+                {change.notified.said}
+                <span className="sr-only">: see who has heard</span>
+              </Link>
               {change.awaitingMakeup && (
                 <Link
                   to={`/announcements/${change.announcementId}/make-up`}

@@ -144,8 +144,39 @@ class AnnouncementDeliveryTest extends AbstractIntegrationTest {
         inbox.open(studentIds.getFirst(), noticeFor(studentIds.getFirst()));
 
         assertThat(delivery.of(announcementId).unread())
-                .extracting(Unread::studentId, Unread::email)
-                .containsExactly(tuple(studentIds.get(1), "s2@example.edu"));
+                .extracting(Unread::studentId, Unread::name, Unread::email)
+                .containsExactly(tuple(studentIds.get(1), "s2", "s2@example.edu"));
+    }
+
+    @Test
+    void aFailedEmailIsListedWithTheAddressAndTheReasonItFailed() {
+        UUID announcementId = announce(2);
+        setEmailStatus(studentIds.getFirst(), "BOUNCED", "550 no such user");
+        setEmailStatus(studentIds.get(1), "SUPPRESSED", "bounced too often");
+
+        assertThat(delivery.of(announcementId).failed())
+                .extracting(Failed::name, Failed::email, Failed::reason)
+                .containsExactly(tuple("s1", "s1@example.edu", "550 no such user"),
+                        tuple("s2", "s2@example.edu", "bounced too often"));
+    }
+
+    @Test
+    void anEmailStillOnItsWayIsNotListedAsAFailure() {
+        UUID announcementId = announce(2);
+        setEmailStatus(studentIds.getFirst(), "SENT", null);
+        setEmailStatus(studentIds.get(1), "SUPPRESSED", null);
+
+        assertThat(delivery.of(announcementId).failed()).isEmpty();
+    }
+
+    @Test
+    void aFailureWithNoReasonRecordedStillSaysSomething() {
+        UUID announcementId = announce(2);
+        setEmailStatus(studentIds.getFirst(), "FAILED", null);
+
+        assertThat(delivery.of(announcementId).failed())
+                .extracting(Failed::reason)
+                .containsExactly("the email could not be delivered");
     }
 
     @Test
@@ -203,6 +234,7 @@ class AnnouncementDeliveryTest extends AbstractIntegrationTest {
         assertThat(report.unread()).isEmpty();
         assertThat(report.emailNotSent()).isZero();
         assertThat(report.emailFailed()).isZero();
+        assertThat(report.failed()).isEmpty();
     }
 
     private UUID noticeFor(UUID studentId) {

@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -35,7 +36,8 @@ public class AnnouncementDelivery {
         DeliveryTally tally = tally(told, List.of(announcementId)).get(announcementId);
 
         return new DeliveryReport(tally.notified(), tally.read(), tally.acknowledged(),
-                tally.emailFailed(), tally.emailNotSent(), stillUnread(told));
+                tally.emailFailed(), tally.emailNotSent(), stillUnread(told),
+                whoCouldNotBeEmailed(told));
     }
 
     @Transactional(readOnly = true)
@@ -98,15 +100,45 @@ public class AnnouncementDelivery {
     }
 
     private List<Unread> stillUnread(List<Notification> told) {
-        List<UUID> waiting = told.stream()
+        return people(told.stream()
                 .filter(notice -> notice.getReadAt() == null)
                 .map(Notification::getRecipientStudentId)
-                .toList();
-        Map<UUID, String> addresses = students.findAllById(waiting).stream()
-                .collect(Collectors.toMap(Student::getId, Student::getEmail));
-        return waiting.stream()
-                .map(studentId -> new Unread(studentId, addresses.get(studentId)))
+                .toList())
+                .values().stream()
+                .map(student -> new Unread(student.getId(), student.getDisplayName(),
+                        student.getEmail()))
                 .sorted(Comparator.comparing(Unread::email))
                 .toList();
+    }
+
+    private List<Failed> whoCouldNotBeEmailed(List<Notification> told) {
+        Map<UUID, UUID> recipientOf = told.stream()
+                .collect(Collectors.toMap(Notification::getId,
+                        Notification::getRecipientStudentId));
+        List<NotificationDelivery> wrong = deliveries
+                .findByNotificationIdInAndChannel(recipientOf.keySet(), DeliveryChannel.EMAIL)
+                .stream()
+                .filter(delivery -> failed(delivery) || knownToBeDead(delivery))
+                .toList();
+        Map<UUID, Student> who = people(wrong.stream()
+                .map(delivery -> recipientOf.get(delivery.getNotificationId()))
+                .toList());
+
+        return wrong.stream()
+                .map(delivery -> couldNotHear(who.get(recipientOf.get(delivery.getNotificationId())),
+                        delivery))
+                .sorted(Comparator.comparing(Failed::email))
+                .toList();
+    }
+
+    private static Failed couldNotHear(Student student, NotificationDelivery delivery) {
+        return new Failed(student.getId(), student.getDisplayName(), student.getEmail(),
+                Objects.requireNonNullElse(delivery.getFailureReason(),
+                        "the email could not be delivered"));
+    }
+
+    private Map<UUID, Student> people(Collection<UUID> studentIds) {
+        return students.findAllById(studentIds).stream()
+                .collect(Collectors.toMap(Student::getId, student -> student));
     }
 }
