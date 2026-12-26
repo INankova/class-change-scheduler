@@ -15,7 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -39,14 +38,14 @@ class FeasibilityController {
     }
 
     @GetMapping
-    FeasibilityResponse weigh(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    FeasibilityResponse weigh(Caller.Instructor who,
                               @PathVariable UUID announcementId,
                               @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                               LocalDate date,
                               @RequestParam @DateTimeFormat(pattern = "HH:mm")
                               LocalTime startTime,
                               @RequestParam(required = false) UUID roomId) {
-        ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
+        ChangeAnnouncement mine = announcements.mine(announcementId, who.id());
         return view.of(manual.weigh(mine.getSessionId(), date, startTime, roomId, clock.instant()),
                 roomId);
     }

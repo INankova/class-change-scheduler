@@ -37,7 +37,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -66,21 +65,21 @@ class MakeupSuggestionController {
     }
 
     @GetMapping
-    SuggestionsResponse suggest(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    SuggestionsResponse suggest(Caller.Instructor who,
                                 @PathVariable UUID announcementId,
                                 @RequestParam(defaultValue = "BALANCED") Preset preset) {
-        ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
+        ChangeAnnouncement mine = announcements.mine(announcementId, who.id());
         Proposed proposed = suggestions.propose(announcementId, mine.getSessionId(), preset,
                 clock.instant());
         return view.of(proposed, mine.getSessionId(), whoWillHear(mine));
     }
 
     @PostMapping("/manual")
-    TookItByHand byHand(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    TookItByHand byHand(Caller.Instructor who,
                         @PathVariable UUID announcementId,
                         @RequestBody ChooseSlot chosen,
                         @RequestParam(defaultValue = "BALANCED") Preset preset) {
-        ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
+        ChangeAnnouncement mine = announcements.mine(announcementId, who.id());
         Proposed proposed = manual.take(announcementId, mine.getSessionId(), chosen.date(),
                 chosen.startTime(), chosen.roomId(), preset, clock.instant());
         return new TookItByHand(proposed.candidateIds().values().iterator().next());
@@ -91,17 +90,17 @@ class MakeupSuggestionController {
             content = @Content(schema = @Schema(implementation = ConfirmedMakeup.class)))
     @ApiResponse(responseCode = "409",
             content = @Content(schema = @Schema(implementation = StaleProposal.class)))
-    ResponseEntity<Object> confirm(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    ResponseEntity<Object> confirm(Caller.Instructor who,
                                    @PathVariable UUID announcementId,
                                    @PathVariable UUID candidateId,
                                    @RequestParam(defaultValue = "BALANCED") Preset preset) {
-        ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
-        Confirmation outcome = confirmations.confirm(announcementId, instructorId, candidateId,
+        ChangeAnnouncement mine = announcements.mine(announcementId, who.id());
+        Confirmation outcome = confirmations.confirm(announcementId, who.id(), candidateId,
                 preset, clock.instant());
         return switch (outcome) {
             case Confirmation.Confirmed(UUID makeupSessionId) ->
                     ResponseEntity.ok(new ConfirmedMakeup(makeupSessionId,
-                            announcements.mine(announcementId, instructorId).getUndoDeadline()));
+                            announcements.mine(announcementId, who.id()).getUndoDeadline()));
             case Confirmation.Stale(List<Obstacle> inTheWay, Proposed refreshed) ->
                     ResponseEntity.status(HttpStatus.CONFLICT)
                             .body(new StaleProposal("the slot you chose no longer stands",

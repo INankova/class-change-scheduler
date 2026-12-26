@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -43,37 +42,37 @@ class NotificationInboxController {
     }
 
     @GetMapping
-    InboxResponse inbox(@RequestHeader("X-Student-Id") UUID studentId,
+    InboxResponse inbox(Caller.Student who,
                         @RequestParam(defaultValue = "false") boolean unread,
                         @RequestParam(defaultValue = "0") int page,
                         @RequestParam(defaultValue = "20") int size) {
-        Page<InboxItem> found = inbox.of(studentId, unread,
+        Page<InboxItem> found = inbox.of(who.id(), unread,
                 PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, LARGEST_PAGE)));
-        return new InboxResponse(view.of(studentId, found.getContent()), found.getNumber(),
-                found.getSize(), found.getTotalElements(), inbox.unreadCount(studentId));
+        return new InboxResponse(view.of(who.id(), found.getContent()), found.getNumber(),
+                found.getSize(), found.getTotalElements(), inbox.unreadCount(who.id()));
     }
 
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    SseEmitter stream(@RequestParam UUID studentId) {
-        return live.open(studentId);
+    SseEmitter stream(Caller.Watcher who) {
+        return live.open(who.id());
     }
 
     @PostMapping("/{notificationId}/read")
-    InboxCard open(@RequestHeader("X-Student-Id") UUID studentId,
+    InboxCard open(Caller.Student who,
                    @PathVariable UUID notificationId) {
-        return only(view.of(studentId, List.of(inbox.open(studentId, notificationId))));
+        return only(view.of(who.id(), List.of(inbox.open(who.id(), notificationId))));
     }
 
     @PostMapping("/{notificationId}/acknowledge")
-    InboxCard acknowledge(@RequestHeader("X-Student-Id") UUID studentId,
+    InboxCard acknowledge(Caller.Student who,
                           @PathVariable UUID notificationId) {
-        return only(view.of(studentId, List.of(inbox.acknowledge(studentId, notificationId))));
+        return only(view.of(who.id(), List.of(inbox.acknowledge(who.id(), notificationId))));
     }
 
     @GetMapping("/{notificationId}/calendar")
-    ResponseEntity<byte[]> calendar(@RequestHeader("X-Student-Id") UUID studentId,
+    ResponseEntity<byte[]> calendar(Caller.Student who,
                                     @PathVariable UUID notificationId) {
-        CalendarFile file = inbox.calendarFor(studentId, notificationId)
+        CalendarFile file = inbox.calendarFor(who.id(), notificationId)
                 .orElseThrow(() -> new UnknownNotificationException(notificationId));
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))

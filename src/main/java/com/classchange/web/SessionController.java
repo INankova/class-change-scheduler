@@ -10,7 +10,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,10 +25,10 @@ class SessionController {
     }
 
     @GetMapping("/api/sessions/{sessionId}")
-    WeekSession one(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    WeekSession one(Caller.Instructor who,
                     @PathVariable UUID sessionId) {
         ScheduledHour hour = sessions.findById(sessionId)
-                .filter(session -> instructorId.equals(session.getInstructorId()))
+                .filter(session -> who.id().equals(session.getInstructorId()))
                 .flatMap(session -> sessions.describe(sessionId))
                 .orElseThrow(() -> new UnknownSessionException(sessionId));
         List<WeekSession> shown = view.of(List.of(hour));
