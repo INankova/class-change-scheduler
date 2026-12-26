@@ -32,6 +32,10 @@ export function aReport(more: Partial<DeliveryReport> = {}): DeliveryReport {
     acknowledged: 0,
     unread: [MIRA, IVAN, DANA],
     failed: [],
+    lastRemindedAt: null,
+    canRemind: true,
+    reminders: "No reminder has gone out yet."
+      + " The automatic one goes a day before the class.",
     ...more,
   };
 }
@@ -40,4 +44,12 @@ export function answering(report: DeliveryReport) {
   return () => Promise.resolve(new Response(JSON.stringify(report), {
     status: 200, headers: { "Content-Type": "application/json" },
   }));
+}
+
+export function answeringAndRefusingToRemind(report: DeliveryReport, said: string) {
+  return (_asked: unknown, how?: RequestInit) => Promise.resolve(how?.method === "POST"
+    ? new Response(JSON.stringify({ message: said }), { status: 429 })
+    : new Response(JSON.stringify(report), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    }));
 }

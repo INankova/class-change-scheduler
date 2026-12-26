@@ -67,6 +67,12 @@ public class ChangeAnnouncement {
     @Column(name = "origin_session_id")
     private UUID originSessionId;
 
+    @Column(name = "last_reminded_at")
+    private Instant lastRemindedAt;
+
+    @Column(name = "auto_reminded_at")
+    private Instant autoRemindedAt;
+
     protected ChangeAnnouncement() {
     }
 
@@ -102,8 +108,23 @@ public class ChangeAnnouncement {
         this.undoDeadline = undoUntil;
     }
 
+    void remindedAt(Instant at, boolean automatic) {
+        this.lastRemindedAt = at;
+        if (automatic) {
+            this.autoRemindedAt = at;
+        }
+    }
+
     void withdrawn() {
         status = AnnouncementStatus.WITHDRAWN;
+    }
+
+    public Instant getLastRemindedAt() {
+        return lastRemindedAt;
+    }
+
+    Instant getAutoRemindedAt() {
+        return autoRemindedAt;
     }
 
     public UUID getId() {

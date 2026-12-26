@@ -46,6 +46,9 @@ public class NotificationDelivery {
     @Column(name = "failure_reason")
     private String failureReason;
 
+    @Column(nullable = false)
+    private boolean reminder;
+
     protected NotificationDelivery() {
     }
 
@@ -74,6 +77,14 @@ public class NotificationDelivery {
                 DeliveryStatus.SUPPRESSED, 0, null, null);
         dead.failureReason = reason;
         return dead;
+    }
+
+    void remindAgain(Instant dueAt) {
+        status = DeliveryStatus.PENDING;
+        attempts = 0;
+        nextAttemptAt = dueAt;
+        failureReason = null;
+        reminder = true;
     }
 
     void sent(Instant at) {
@@ -141,5 +152,9 @@ public class NotificationDelivery {
 
     public String getFailureReason() {
         return failureReason;
+    }
+
+    public boolean isReminder() {
+        return reminder;
     }
 }

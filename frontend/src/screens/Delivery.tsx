@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { REMINDERS_COME_LATER, howFarItGot, stillWaiting, useDelivery } from "../api/delivery";
+import {
+  howFarItGot, stillWaiting, useDelivery, useRemind, whatTheReminderButtonSays, whyItWasRefused,
+} from "../api/delivery";
 import type { Heard } from "../api/contract";
 
 const HEADLINE: Record<Heard, string> = {
@@ -24,6 +26,7 @@ export default function Delivery() {
   const { announcementId = "" } = useParams();
   const [namesShown, showNames] = useState(false);
   const report = useDelivery(announcementId);
+  const remind = useRemind(announcementId);
 
   return (
     <main className="mx-auto max-w-2xl p-6">
@@ -93,12 +96,25 @@ export default function Delivery() {
           <div className="mt-6 border-t border-slate-200 pt-4">
             <button
               type="button"
-              disabled
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-400"
+              disabled={!report.data.canRemind || remind.isPending}
+              onClick={() => { remind.mutate(); }}
+              className="rounded-md border border-slate-300 px-3 py-2 text-sm
+                enabled:border-sky-700 enabled:text-sky-800 enabled:hover:bg-sky-50
+                disabled:text-slate-400"
             >
-              Send a reminder
+              {remind.isPending ? "Sending…" : whatTheReminderButtonSays(report.data)}
             </button>
-            <p className="mt-1 text-xs text-slate-500">{REMINDERS_COME_LATER}</p>
+            <p className="mt-1 text-xs text-slate-500">{report.data.reminders}</p>
+            {remind.isError && (
+              <p role="alert" className="mt-1 text-xs text-rose-700">
+                {whyItWasRefused(remind.error)}
+              </p>
+            )}
+            {remind.isSuccess && (
+              <p role="status" className="mt-1 text-xs text-emerald-700">
+                The reminder is on its way.
+              </p>
+            )}
           </div>
         </>
       )}

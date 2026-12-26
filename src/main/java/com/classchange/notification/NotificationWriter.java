@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.classchange.announcement.events.ChangeAnnounced;
+import com.classchange.announcement.events.ChangeReminded;
 import com.classchange.announcement.events.ChangeFacts;
 import com.classchange.announcement.events.MovedTo;
 import com.classchange.announcement.events.ChangeWithdrawn;
@@ -105,6 +106,78 @@ class NotificationWriter {
         List<String> keys = addresses.stream().map(SuppressedAddress::asKey).toList();
         return suppressed.findAllById(keys).stream().collect(Collectors.toMap(
                 SuppressedAddress::getAddress, SuppressedAddress::getReason));
+    }
+
+    @EventListener
+    void on(ChangeReminded reminded) {
+        ChangeAnnounced announced = reminded.announced();
+        Instant now = clock.instant();
+        List<Notification> standing = standingNoticesOf(announced.announcementId());
+        Set<UUID> alreadyTold = standing.stream()
+                .map(Notification::getRecipientStudentId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        tellThoseWhoJoinedSince(announced, standing, alreadyTold, now);
+        if (reminded.nudgeTheUnread()) {
+            Set<UUID> stillAffected = Set.copyOf(announced.studentIds());
+            nudge(standing.stream()
+                    .filter(notice -> notice.getReadAt() == null)
+                    .filter(notice -> stillAffected.contains(notice.getRecipientStudentId()))
+                    .toList(), announced, now);
+        }
+    }
+
+    private void tellThoseWhoJoinedSince(ChangeAnnounced announced, List<Notification> standing,
+                                         Set<UUID> alreadyTold, Instant now) {
+        List<UUID> newcomers = announced.studentIds().stream()
+                .filter(student -> !alreadyTold.contains(student))
+                .toList();
+        if (newcomers.isEmpty()) {
+            return;
+        }
+        NotificationKind kind = NotificationKind.valueOf(announced.type());
+        String payload = standing.isEmpty() ? render(announced) : standing.getFirst().getPayload();
+        List<Notification> written = newcomers.stream()
+                .map(student -> Notification.forStudent(announced.announcementId(), student, kind,
+                        payload, now))
+                .toList();
+
+        Map<UUID, String> addresses = addressesOf(newcomers, Set.of());
+        Map<String, String> dead = deadAmong(addresses.values());
+        for (Notification notice : notices.saveAllAndFlush(written)) {
+            deliveries.save(NotificationDelivery.inAppAlreadyThere(notice.getId(), now));
+            deliveries.save(emailFor(notice, addresses, dead, announced, now));
+            tellTheirPhone(notice);
+        }
+        deliveries.flush();
+    }
+
+    private void nudge(List<Notification> unread, ChangeAnnounced announced, Instant now) {
+        if (unread.isEmpty()) {
+            return;
+        }
+        Instant dueAt = window.firstAttempt(now, announced.undoDeadline(), soonest(announced),
+                ZoneId.of(announced.facts().zoneId()));
+        List<NotificationDelivery> again = deliveries.findByNotificationIdInAndChannel(
+                unread.stream().map(Notification::getId).toList(), DeliveryChannel.EMAIL)
+                .stream()
+                .filter(NotificationWriter::worthSendingAgain)
+                .toList();
+        again.forEach(delivery -> delivery.remindAgain(dueAt));
+        deliveries.saveAllAndFlush(again);
+        unread.forEach(this::tellTheirPhone);
+    }
+
+    private static boolean worthSendingAgain(NotificationDelivery delivery) {
+        return delivery.getStatus() == DeliveryStatus.SENT
+                || delivery.getStatus() == DeliveryStatus.FAILED;
+    }
+
+    private List<Notification> standingNoticesOf(UUID announcementId) {
+        return notices.findByAnnouncementIdOrderByCreatedAt(announcementId).stream()
+                .filter(notice -> notice.getRecipientStudentId() != null)
+                .filter(notice -> notice.getWithdrawnAt() == null)
+                .toList();
     }
 
     @EventListener

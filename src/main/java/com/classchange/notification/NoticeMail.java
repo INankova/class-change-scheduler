@@ -17,12 +17,19 @@ record NoticeMail(String subject, String text, String html) {
     }
 
     static NoticeMail of(String ackLink, List<Noticed> items) {
+        return of(ackLink, items, false);
+    }
+
+    static NoticeMail of(String ackLink, List<Noticed> items, boolean asReminder) {
         List<Noticed> inOrder = items.stream()
                 .sorted(Comparator.comparing(Noticed::when))
                 .toList();
-        return inOrder.size() == 1
+        NoticeMail written = inOrder.size() == 1
                 ? single(inOrder.getFirst().kind(), inOrder.getFirst().facts(), ackLink)
                 : digest(inOrder, ackLink);
+        return asReminder
+                ? new NoticeMail("Reminder: " + written.subject(), written.text(), written.html())
+                : written;
     }
 
     private static NoticeMail digest(List<Noticed> items, String ackLink) {

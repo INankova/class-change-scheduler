@@ -37,19 +37,23 @@ public class EmailOutbox {
     }
 
     @Transactional(readOnly = true)
-    public Map<UUID, List<UUID>> dueByRecipient() {
+    public Map<Post, List<UUID>> dueByRecipient() {
         List<NotificationDelivery> due = dueDeliveries();
         Map<UUID, UUID> owner = notices
                 .findAllById(due.stream().map(NotificationDelivery::getNotificationId).toList())
                 .stream()
                 .collect(Collectors.toMap(Notification::getId, Notification::recipient));
 
-        Map<UUID, List<UUID>> grouped = new LinkedHashMap<>();
+        Map<Post, List<UUID>> grouped = new LinkedHashMap<>();
         for (NotificationDelivery delivery : due) {
-            grouped.computeIfAbsent(owner.get(delivery.getNotificationId()),
+            grouped.computeIfAbsent(
+                    new Post(owner.get(delivery.getNotificationId()), delivery.isReminder()),
                     who -> new ArrayList<>()).add(delivery.getId());
         }
         return grouped;
+    }
+
+    public record Post(UUID recipient, boolean reminder) {
     }
 
     @Transactional(readOnly = true)

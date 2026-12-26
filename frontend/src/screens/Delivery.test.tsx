@@ -3,9 +3,10 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import Delivery from "./Delivery";
-import { REMINDERS_COME_LATER } from "../api/delivery";
 import { ANNOUNCEMENT, AN_INSTRUCTOR, show, signedInAs } from "../test/render";
-import { DANA, IVAN, MIRA, aReport, answering, couldNotBeEmailed } from "../test/aDelivery";
+import {
+  DANA, IVAN, MIRA, aReport, answering, answeringAndRefusingToRemind, couldNotBeEmailed,
+} from "../test/aDelivery";
 import type { DeliveryReport } from "../api/contract";
 
 function panel() {
@@ -89,11 +90,59 @@ describe("the panel that says who has heard", () => {
     expect(headline.compareDocumentPosition(share)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it("offers the reminder as something that is not switched on yet", async () => {
+  it("offers the reminder with the number it would reach", async () => {
     showing(aReport());
 
-    expect(await screen.findByRole("button", { name: "Send a reminder" })).toBeDisabled();
-    expect(screen.getByText(REMINDERS_COME_LATER)).toBeInTheDocument();
+    expect(await screen.findByRole("button",
+      { name: "Remind the 3 who have not opened it" })).toBeEnabled();
+    expect(screen.getByText("No reminder has gone out yet."
+      + " The automatic one goes a day before the class.")).toBeInTheDocument();
+  });
+
+  it("sends the reminder and says it is on its way", async () => {
+    const fetching = showing(aReport());
+
+    await userEvent.click(await screen.findByRole("button",
+      { name: "Remind the 3 who have not opened it" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("The reminder is on its way");
+    const posted = fetching.mock.calls.find((call) => call[1]?.method === "POST");
+    expect(posted?.[0]).toBe(`/api/announcements/${ANNOUNCEMENT}/reminders`);
+  });
+
+  it("says in the server's own words when it is too soon to remind again", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(answeringAndRefusingToRemind(aReport(),
+      "That reminder went out recently. You can send another in 11 hours."));
+    show(panel(), `/announcements/${ANNOUNCEMENT}/delivery`);
+
+    await userEvent.click(await screen.findByRole("button",
+      { name: "Remind the 3 who have not opened it" }));
+
+    expect(await screen.findByRole("alert"))
+      .toHaveTextContent("You can send another in 11 hours");
+  });
+
+  it("holds the reminder back while the limit stands, and says when it lifts", async () => {
+    showing(aReport({
+      lastRemindedAt: "2026-04-10T10:00:00Z", canRemind: false,
+      reminders: "Last reminder 2 hours ago."
+        + " That reminder went out recently. You can send another in 10 hours.",
+    }));
+
+    expect(await screen.findByRole("button",
+      { name: "Remind the 3 who have not opened it" })).toBeDisabled();
+    expect(screen.getByText("Last reminder 2 hours ago."
+      + " That reminder went out recently. You can send another in 10 hours."))
+      .toBeInTheDocument();
+  });
+
+  it("has nobody left to remind once everyone has opened it", async () => {
+    showing(aReport({
+      heard: "EVERYONE", said: "All 3 have opened it", read: 3, unread: [], canRemind: false,
+      reminders: "Everyone has opened it, so there is nobody to remind.",
+    }));
+
+    expect(await screen.findByRole("button", { name: "Nobody left to remind" })).toBeDisabled();
   });
 
   it("has nothing to chase once everyone has opened it", async () => {

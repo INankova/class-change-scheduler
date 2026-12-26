@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.classchange.announcement.events.ChangeAnnounced;
+import com.classchange.announcement.events.ChangeReminded;
 import com.classchange.announcement.events.ChangeFacts;
 import com.classchange.announcement.events.MovedTo;
 import com.classchange.announcement.events.ChangeWithdrawn;
@@ -37,6 +38,7 @@ public class AnnouncementService {
     private static final Duration SHORT_NOTICE = Duration.ofHours(24);
     private static final Duration UNDO_WINDOW = Duration.ofSeconds(10);
     private final Duration makeupHold;
+    private final Duration remindAgainAfter;
     private static final Set<SessionStatus> A_LIVE_MAKEUP =
             Set.of(SessionStatus.SCHEDULED, SessionStatus.MAKEUP);
 
@@ -53,8 +55,11 @@ public class AnnouncementService {
                         ChangeAnnouncementRepository announcements,
                         ApplicationEventPublisher events, RoomRepository rooms,
                         RoomBookingService bookings, Proposals proposals, Clock clock,
-                        @Value("${classchange.notification.makeup-hold}") Duration makeupHold) {
+                        @Value("${classchange.notification.makeup-hold}") Duration makeupHold,
+                        @Value("${classchange.notification.reminder-min-interval}")
+                        Duration remindAgainAfter) {
         this.makeupHold = makeupHold;
+        this.remindAgainAfter = remindAgainAfter;
         this.affected = affected;
         this.sessions = sessions;
         this.announcements = announcements;
@@ -128,6 +133,49 @@ public class AnnouncementService {
         waiting.notified(now, now.plus(UNDO_WINDOW));
         events.publishEvent(describe(announcements.saveAndFlush(waiting), audience, false,
                 madeUpAt));
+    }
+
+    @Transactional
+    public void remind(UUID announcementId, UUID instructorId) {
+        ChangeAnnouncement announcement = announcements
+                .findByIdAndActorInstructorId(announcementId, instructorId)
+                .orElseThrow(() -> new UnknownAnnouncementException(announcementId));
+        Instant now = clock.instant();
+        Instant last = announcement.getLastRemindedAt();
+        if (last != null && Duration.between(last, now).compareTo(remindAgainAfter) < 0) {
+            throw new RemindedTooRecentlyException(announcementId, last.plus(remindAgainAfter));
+        }
+        remindAbout(announcement, now, false, true);
+    }
+
+    @Transactional
+    public void remindAutomatically(UUID announcementId) {
+        ChangeAnnouncement announcement = announcements.findById(announcementId)
+                .orElseThrow(() -> new UnknownAnnouncementException(announcementId));
+        Instant now = clock.instant();
+        Instant last = announcement.getLastRemindedAt();
+        boolean nudge = last == null
+                || Duration.between(last, now).compareTo(remindAgainAfter) >= 0;
+        remindAbout(announcement, now, true, nudge);
+    }
+
+    private void remindAbout(ChangeAnnouncement announcement, Instant now, boolean automatic,
+                             boolean nudgeTheUnread) {
+        if (announcement.getStatus() != AnnouncementStatus.NOTIFIED) {
+            throw new NothingToRemindAboutException(announcement.getId(),
+                    "it has not gone out to anyone");
+        }
+        ScheduledHour hour = sessions.describe(announcement.getSessionId())
+                .orElseThrow(() -> new UnknownSessionException(announcement.getSessionId()));
+        if (!hour.startsAt().isAfter(now)) {
+            throw new NothingToRemindAboutException(announcement.getId(),
+                    "the class it is about has already started");
+        }
+        AffectedAudience audience = affected.forSession(announcement.getSessionId());
+        announcement.remindedAt(now, automatic);
+        events.publishEvent(new ChangeReminded(
+                describe(announcements.saveAndFlush(announcement), audience, false),
+                nudgeTheUnread));
     }
 
     @Transactional(readOnly = true)

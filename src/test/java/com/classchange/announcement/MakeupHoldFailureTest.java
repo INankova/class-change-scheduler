@@ -182,9 +182,9 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
                           ChangeAnnouncementRepository announcements,
                           ApplicationEventPublisher events, RoomRepository rooms,
                           RoomBookingService bookings, Proposals proposals, Clock clock,
-                          Duration makeupHold) {
+                          Duration makeupHold, Duration remindAgainAfter) {
             super(affected, sessions, announcements, events, rooms, bookings, proposals, clock,
-                    makeupHold);
+                    makeupHold, remindAgainAfter);
         }
 
         @Override
@@ -207,9 +207,11 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
                 ClassSessionRepository sessions, ChangeAnnouncementRepository announcements,
                 ApplicationEventPublisher events, RoomRepository rooms,
                 RoomBookingService bookings, Proposals proposals, Clock clock,
-                @Value("${classchange.notification.makeup-hold}") Duration makeupHold) {
+                @Value("${classchange.notification.makeup-hold}") Duration makeupHold,
+                @Value("${classchange.notification.reminder-min-interval}")
+                Duration remindAgainAfter) {
             return new FailsAfterWriting(affected, sessions, announcements, events, rooms,
-                    bookings, proposals, clock, makeupHold);
+                    bookings, proposals, clock, makeupHold, remindAgainAfter);
         }
     }
 }

@@ -74,7 +74,7 @@ class EmailOutboxTest extends AbstractIntegrationTest {
         @Bean
         @Primary
         EmailSender recordingEmailSender() {
-            return notificationIds -> {
+            return (notificationIds, asReminder) -> {
                 int call = calls++;
                 if (call == refuseForeverCall) {
                     throw new EmailRefusedForeverException("s1@example.edu", "550 no such user");
