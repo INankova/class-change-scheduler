@@ -153,6 +153,50 @@ class SnapshotTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void theDailyLoadCountsWhatTheInstructorTeachesAgainstTheirOwnCeiling() {
+        anInstructorAllowed(6);
+        aMeetingAt(MONDAY.plusDays(1), LocalTime.of(14, 0), SessionStatus.SCHEDULED);
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.dailyLoad().ceilingSlots()).isEqualTo(24);
+        assertThat(snapshot.dailyLoad().taughtSlots()[0]).isEqualTo(6);
+        assertThat(snapshot.dailyLoad().taughtSlots()[1]).isEqualTo(6);
+        assertThat(snapshot.dailyLoad().taughtSlots()[2]).isZero();
+    }
+
+    @Test
+    void aClassThatIsNoLongerHappeningIsNotATeachingHourEither() {
+        anInstructorAllowed(6);
+        aMeetingAt(MONDAY.plusDays(1), LocalTime.of(14, 0), SessionStatus.CANCELLED);
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.dailyLoad().taughtSlots()[1]).isZero();
+    }
+
+    @Test
+    void anInstructorWithNoRowOfTheirOwnIsLimitedByNothing() {
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.dailyLoad().ceilingSlots()).isZero();
+        assertThat(snapshot.dailyLoad().roomFor(0, SlotGrid.SLOTS_PER_DAY)).isTrue();
+    }
+
+    @Test
+    void timeBlockedOutIsNotATeachingHourAndDoesNotEatTheCeiling() {
+        anInstructorAllowed(6);
+        blackout(SubjectType.INSTRUCTOR, instructor, MONDAY.plusDays(1), LocalTime.of(8, 0),
+                LocalTime.of(14, 0));
+
+        AvailabilitySnapshot snapshot = snapshots.forSession(session, MONDAY, FRIDAY);
+
+        assertThat(snapshot.instructorFree()[1])
+                .isNotEqualTo(SlotGrid.between(LocalTime.of(8, 0), LocalTime.of(20, 0)));
+        assertThat(snapshot.dailyLoad().taughtSlots()[1]).isZero();
+    }
+
+    @Test
     void theSnapshotCarriesTheTeachingDaysInOrder() {
         jdbc.update("UPDATE academic_calendar SET kind = 'HOLIDAY' WHERE calendar_date = ?",
                 MONDAY.plusDays(2));
@@ -481,6 +525,11 @@ class SnapshotTest extends AbstractIntegrationTest {
                 start.plusMinutes(90).toInstant())).getId();
         return sessions.saveAndFlush(new ClassSession(series, instructor, start,
                 start.plusMinutes(90), bookingId, status)).getId();
+    }
+
+    private void anInstructorAllowed(int hours) {
+        jdbc.update("INSERT INTO instructor (id, email, max_daily_contact_hours) "
+                + "VALUES (?, ?, ?)", instructor, instructor + "@example.edu", hours);
     }
 
     private void blackout(SubjectType type, UUID subject, LocalDate day, LocalTime from,

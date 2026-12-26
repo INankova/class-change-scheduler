@@ -16,6 +16,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 import com.classchange.availability.AvailabilitySnapshot;
+import com.classchange.availability.DailyLoad;
 import com.classchange.availability.Feature;
 import com.classchange.availability.RoomSlots;
 import com.classchange.availability.SlotGrid;
@@ -88,6 +89,7 @@ class SlotFinderPropertyTest {
         int exactlyOneRun = 0;
         int runOfExactlyTheDuration = 0;
         int noCandidatesAtAll = 0;
+        int daysTheCeilingCloses = 0;
 
         for (int seed = 0; seed < SEEDS; seed++) {
             AvailabilitySnapshot snapshot = generate(seed);
@@ -106,6 +108,9 @@ class SlotFinderPropertyTest {
                 if (runs.stream().anyMatch(run -> run[1] == slots)) {
                     runOfExactlyTheDuration++;
                 }
+                if (free != 0L && !snapshot.dailyLoad().roomFor(day, slots)) {
+                    daysTheCeilingCloses++;
+                }
             }
             if (SlotFinder.find(snapshot, LONG_AGO).isEmpty()) {
                 noCandidatesAtAll++;
@@ -119,6 +124,7 @@ class SlotFinderPropertyTest {
                 .isPositive();
         assertThat(noCandidatesAtAll).as("snapshots with no candidate at all").isPositive();
         assertThat(noCandidatesAtAll).as("snapshots with no candidate at all").isLessThan(SEEDS);
+        assertThat(daysTheCeilingCloses).as("free days the daily ceiling closes").isPositive();
     }
 
     private static String firstComplaintAbout(AvailabilitySnapshot snapshot, Instant notBefore) {
@@ -169,6 +175,11 @@ class SlotFinderPropertyTest {
     private static boolean isAllowed(AvailabilitySnapshot snapshot, int day, int start, int slots,
                                      Instant notBefore) {
         if (!isSet(snapshot.periodStarts()[day], start)) {
+            return false;
+        }
+        int[] taught = snapshot.dailyLoad().taughtSlots();
+        int ceiling = snapshot.dailyLoad().ceilingSlots();
+        if (ceiling > 0 && day < taught.length && taught[day] + slots > ceiling) {
             return false;
         }
         Instant begins = ZonedDateTime
@@ -291,7 +302,8 @@ class SlotFinderPropertyTest {
         }
         return rebuilt(snapshot, kept, without(snapshot.instructorFree(), dropped),
                 without(snapshot.calendarOpen(), dropped),
-                without(snapshot.periodStarts(), dropped), groups, rooms, days);
+                without(snapshot.periodStarts(), dropped), groups, rooms, days,
+                withoutDay(snapshot.dailyLoad(), dropped));
     }
 
     private static AvailabilitySnapshot withoutRoom(AvailabilitySnapshot snapshot, int dropped) {
@@ -299,7 +311,7 @@ class SlotFinderPropertyTest {
         rooms.remove(dropped);
         return rebuilt(snapshot, snapshot.days(), snapshot.instructorFree(),
                 snapshot.calendarOpen(), snapshot.periodStarts(), snapshot.groupFree(), rooms,
-                snapshot.days().size());
+                snapshot.days().size(), snapshot.dailyLoad());
     }
 
     private static AvailabilitySnapshot withoutGroup(AvailabilitySnapshot snapshot, UUID dropped) {
@@ -307,20 +319,36 @@ class SlotFinderPropertyTest {
         groups.remove(dropped);
         return rebuilt(snapshot, snapshot.days(), snapshot.instructorFree(),
                 snapshot.calendarOpen(), snapshot.periodStarts(), groups,
-                snapshot.eligibleRooms(), snapshot.days().size());
+                snapshot.eligibleRooms(), snapshot.days().size(), snapshot.dailyLoad());
     }
 
     private static AvailabilitySnapshot rebuilt(AvailabilitySnapshot from, List<LocalDate> days,
                                                 long[] instructorFree, long[] calendarOpen,
                                                 long[] periodStarts, Map<UUID, long[]> groupFree,
-                                                List<RoomSlots> rooms, int dayCount) {
+                                                List<RoomSlots> rooms, int dayCount,
+                                                DailyLoad load) {
         Map<UUID, Integer> sizes = new LinkedHashMap<>();
         groupFree.keySet().forEach(id -> sizes.put(id, from.groupSizes().getOrDefault(id, 1)));
         return new AvailabilitySnapshot(from.campusZone(), days, from.sessionDuration(),
                 from.distinctHeadcount(), from.requiredFeatures(), from.originalRoomId(),
                 from.originalDate(), from.originalStartTime(), instructorFree, calendarOpen,
                 periodStarts, groupFree, sizes, from.studentMemberships(), from.otherGroupBusy(),
-                from.groupSessions(), from.travelTimes(), from.instructorPreferences(), rooms);
+                from.groupSessions(), from.travelTimes(), from.instructorPreferences(), rooms,
+                load);
+    }
+
+    private static DailyLoad withoutDay(DailyLoad load, int dropped) {
+        int[] taught = load.taughtSlots();
+        if (dropped >= taught.length) {
+            return load;
+        }
+        int[] kept = new int[taught.length - 1];
+        for (int index = 0, to = 0; index < taught.length; index++) {
+            if (index != dropped) {
+                kept[to++] = taught[index];
+            }
+        }
+        return new DailyLoad(kept, load.ceilingSlots());
     }
 
     private static long[] without(long[] masks, int dropped) {
@@ -343,6 +371,9 @@ class SlotFinderPropertyTest {
                 .append(", notBefore ").append(notBefore).append(System.lineSeparator());
         for (int day = 0; day < snapshot.days().size(); day++) {
             text.append("  ").append(snapshot.days().get(day)).append(System.lineSeparator());
+            text.append("    taught    ").append(taughtOn(snapshot, day)).append(" of ")
+                    .append(snapshot.dailyLoad().ceilingSlots()).append(" slots")
+                    .append(System.lineSeparator());
             text.append("    open      ").append(bits(snapshot.calendarOpen()[day]))
                     .append(System.lineSeparator());
             text.append("    boundary  ").append(bits(snapshot.periodStarts()[day]))
@@ -360,6 +391,11 @@ class SlotFinderPropertyTest {
             }
         }
         return text.toString();
+    }
+
+    private static int taughtOn(AvailabilitySnapshot snapshot, int day) {
+        int[] taught = snapshot.dailyLoad().taughtSlots();
+        return day < taught.length ? taught[day] : 0;
     }
 
     private static String bits(long mask) {
@@ -408,10 +444,17 @@ class SlotFinderPropertyTest {
                     5 + dice.nextInt(200), Set.<Feature>of(), free));
         }
 
+        int ceiling = dice.nextInt(3) == 0 ? 0 : slots + dice.nextInt(16);
+        int[] taught = new int[dayCount];
+        for (int day = 0; day < dayCount; day++) {
+            taught[day] = ceiling == 0 ? 0 : dice.nextInt(ceiling + 1);
+        }
+
         return new AvailabilitySnapshot(SOFIA, days, Duration.ofMinutes(15L * slots), 1, Set.of(),
                 new UUID(seed, 300L), MONDAY.minusDays(7), SlotGrid.timeOf(0), instructorFree,
                 open, boundaries, groupFree, sizes, Map.of(), Map.of(),
-                Map.of(), TravelTimes.assuming(20), List.of(), rooms);
+                Map.of(), TravelTimes.assuming(20), List.of(), rooms,
+                new DailyLoad(taught, ceiling));
     }
 
     private static long openness(Random dice) {

@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.classchange.availability.AvailabilitySnapshot;
+import com.classchange.availability.DailyLoad;
 import com.classchange.availability.Feature;
 import com.classchange.availability.RoomSlots;
 import com.classchange.availability.SlotGrid;
@@ -213,6 +214,44 @@ class ObstaclesTest {
 
         assertThat(Obstacles.nearMisses(snapshot, LONG_AGO))
                 .isEqualTo(Obstacles.nearMisses(snapshot, LONG_AGO));
+    }
+
+    @Test
+    void aDayTheInstructorHasNoHoursLeftOnIsNamedAsWhatIsInTheWay() {
+        AvailabilitySnapshot full = withDailyLoad(new DailyLoad(new int[] { 24 }, 24));
+
+        List<Obstacle> inTheWay = Obstacles.inTheWayOf(full,
+                new Candidate(MONDAY, SlotGrid.slotOf(LocalTime.of(10, 0)), THE_ROOM), LONG_AGO);
+
+        assertThat(inTheWay).extracting(Obstacle::kind).containsExactly(Blocker.DAY_FULL);
+    }
+
+    @Test
+    void aDayWithHoursLeftOnItIsNotInTheWay() {
+        AvailabilitySnapshot room = withDailyLoad(new DailyLoad(new int[] { 20 }, 24));
+
+        List<Obstacle> inTheWay = Obstacles.inTheWayOf(room,
+                new Candidate(MONDAY, SlotGrid.slotOf(LocalTime.of(10, 0)), THE_ROOM), LONG_AGO);
+
+        assertThat(inTheWay).isEmpty();
+    }
+
+    @Test
+    void aFullDayIsNamedAmongTheThingsThatBlockEverything() {
+        AvailabilitySnapshot full = withDailyLoad(new DailyLoad(new int[] { 24 }, 24));
+
+        Why why = Obstacles.limitingFactor(full, LONG_AGO);
+
+        assertThat(why).isInstanceOfSatisfying(Why.OneThing.class, oneThing ->
+                assertThat(oneThing.blocker()).isEqualTo(Blocker.DAY_FULL));
+    }
+
+    private static AvailabilitySnapshot withDailyLoad(DailyLoad load) {
+        return new AvailabilitySnapshot(SOFIA, List.of(MONDAY), Duration.ofMinutes(60), 30,
+                Set.of(), THE_ROOM, MONDAY.minusDays(7), LocalTime.of(10, 0),
+                new long[] { OPEN }, new long[] { OPEN },
+                new long[] { SlotGrid.everyHalfHour() }, Map.of(), Map.of(), noClashes(),
+                Map.of(), Map.of(), TravelTimes.assuming(20), List.of(), rooms(OPEN, OPEN), load);
     }
 
     private static AvailabilitySnapshot oneSlotBlockedByOneThing() {

@@ -27,6 +27,10 @@ public final class SlotFinder {
         List<Candidate> candidates = new ArrayList<>();
 
         for (int day = 0; day < snapshot.days().size(); day++) {
+            if (!ignored.contains(Blocker.DAY_FULL)
+                    && !snapshot.dailyLoad().roomFor(day, slots)) {
+                continue;
+            }
             long runs = SlotGrid.runsOfLength(freeOn(snapshot, day, ignored), slots);
             if (!ignored.contains(Blocker.PERIOD_BOUNDARY)) {
                 runs &= snapshot.periodStarts()[day];

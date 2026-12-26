@@ -25,6 +25,7 @@ import com.classchange.scheduling.ClassSession;
 import com.classchange.scheduling.InstructorPreference;
 import com.classchange.scheduling.InstructorPreferenceRepository;
 import com.classchange.scheduling.ClassSessionRepository;
+import com.classchange.scheduling.ContactHours;
 import com.classchange.scheduling.Room;
 import com.classchange.scheduling.RoomBooking;
 import com.classchange.scheduling.RoomBookingRepository;
@@ -51,11 +52,13 @@ public class Snapshots {
     private final Occupancy occupancy;
     private final BuildingTravelService travel;
     private final InstructorPreferenceRepository preferences;
+    private final ContactHours contactHours;
 
     Snapshots(ClassSessionRepository sessions, ClassSeriesRepository allSeries,
               TermRepository terms, RoomRepository rooms, RoomBookingRepository bookings,
               AffectedStudentsService affected, TeachingHours hours, Occupancy occupancy,
-              BuildingTravelService travel, InstructorPreferenceRepository preferences) {
+              BuildingTravelService travel, InstructorPreferenceRepository preferences,
+              ContactHours contactHours) {
         this.sessions = sessions;
         this.allSeries = allSeries;
         this.terms = terms;
@@ -66,6 +69,7 @@ public class Snapshots {
         this.occupancy = occupancy;
         this.travel = travel;
         this.preferences = preferences;
+        this.contactHours = contactHours;
     }
 
     @Transactional(readOnly = true)
@@ -122,6 +126,9 @@ public class Snapshots {
         long[] instructorBusy = occupancy
                 .instructorsBusy(Set.of(session.getInstructorId()), days, zone)
                 .get(session.getInstructorId());
+        long[] instructorTeaching = occupancy
+                .instructorsTeaching(Set.of(session.getInstructorId()), days, zone)
+                .get(session.getInstructorId());
         Map<UUID, long[]> groupBusy = occupancy.groupsBusy(groupIds, days, zone);
         Map<UUID, long[]> roomBusy = occupancy.roomsBusy(
                 eligible.stream().map(Room::getId).toList(), days, zone);
@@ -148,7 +155,20 @@ public class Snapshots {
                 audience.distinctCount(), required, roomOf(session), session.getLocalDate(),
                 session.getLocalStartTime(), freeWithin(open.calendarOpen(), instructorBusy),
                 open.calendarOpen(), open.periodStarts(), groupFree, groupSizes,
-                elsewhere, otherGroupBusy, groupSessions, travelTimes, leanings, eligibleRooms);
+                elsewhere, otherGroupBusy, groupSessions, travelTimes, leanings, eligibleRooms,
+                dayLoadOf(instructorTeaching,
+                        contactHours.mostInADayFor(session.getInstructorId())));
+    }
+
+    private static DailyLoad dayLoadOf(long[] teaching, Duration mostInADay) {
+        if (mostInADay.isZero()) {
+            return DailyLoad.noCeiling();
+        }
+        int[] taught = new int[teaching.length];
+        for (int day = 0; day < teaching.length; day++) {
+            taught[day] = Long.bitCount(teaching[day]);
+        }
+        return new DailyLoad(taught, SlotGrid.slotsFor(mostInADay));
     }
 
     private static Set<RoomFeature> whatTheRoomsMustHave(ClassSeries series,

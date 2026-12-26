@@ -33,6 +33,14 @@ public class Occupancy {
               AND during && tstzrange(CAST(:from AS timestamptz), CAST(:to AS timestamptz), '[)')
             """;
 
+    private static final String TAUGHT_BY_INSTRUCTORS = """
+            SELECT instructor_id AS subject_id, starts_at, ends_at
+            FROM class_session
+            WHERE instructor_id IN (:ids)
+              AND status IN ('SCHEDULED', 'MAKEUP')
+              AND during && tstzrange(CAST(:from AS timestamptz), CAST(:to AS timestamptz), '[)')
+            """;
+
     private static final String BUSY_GROUPS = """
             SELECT member.group_id AS subject_id, meeting.starts_at, meeting.ends_at
             FROM class_session meeting
@@ -86,6 +94,12 @@ public class Occupancy {
     public Map<UUID, long[]> instructorsBusy(Collection<UUID> ids, List<LocalDate> days,
                                              ZoneId zone) {
         return busy(BUSY_INSTRUCTORS, ids, days, zone);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, long[]> instructorsTeaching(Collection<UUID> ids, List<LocalDate> days,
+                                                 ZoneId zone) {
+        return busy(TAUGHT_BY_INSTRUCTORS, ids, days, zone);
     }
 
     @Transactional(readOnly = true)

@@ -285,6 +285,7 @@ class SuggestionView {
             case GROUPS -> "the groups are in another class";
             case ROOM -> "no room of the right size is free";
             case NOTICE -> "too little notice for the students";
+            case DAY_FULL -> "your teaching day is already full";
         };
     }
 

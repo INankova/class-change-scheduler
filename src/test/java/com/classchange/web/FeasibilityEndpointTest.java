@@ -8,6 +8,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -157,6 +158,21 @@ class FeasibilityEndpointTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.rooms[0].code").value("N-101"))
                 .andExpect(jsonPath("$.rooms[0].free").value(true))
                 .andExpect(jsonPath("$.rooms[0].said").value("40 seats"));
+    }
+
+    @Test
+    void aDayWithNoTeachingHoursLeftIsAWarningTheInstructorMayOverrule() throws Exception {
+        UUID announcement = anAnnouncementAwaitingAMakeup();
+        theInstructorTeachesAllMorning(A_FREE_WEDNESDAY);
+
+        mvc.perform(weighing(announcement, A_FREE_WEDNESDAY, THE_HOUR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canBeTaken").value(true))
+                .andExpect(jsonPath("$.said").value("You can still take this hour, "
+                        + "but your teaching day is already full — everyone can attend."))
+                .andExpect(jsonPath("$.inTheWay[0].kind").value("DAY_FULL"))
+                .andExpect(jsonPath("$.inTheWay[0].said")
+                        .value("your teaching day is already full"));
     }
 
     @Test
@@ -497,6 +513,21 @@ class FeasibilityEndpointTest extends AbstractIntegrationTest {
         ZonedDateTime from = day.atTime(hour).atZone(SOFIA);
         sessions.saveAndFlush(new ClassSession(rehearsals, conductor, from, from.plusMinutes(90),
                 null, SessionStatus.SCHEDULED));
+    }
+
+    private void theInstructorTeachesAllMorning(LocalDate day) {
+        UUID others = groups.saveAndFlush(new StudentGroup("CS-4C", term, 10)).getId();
+        UUID elsewhere = rooms.saveAndFlush(new Room("S-400", building, 40, Set.of())).getId();
+        UUID course = courses.saveAndFlush(new Course("ALG1", "Algorithms")).getId();
+        UUID series = allSeries.saveAndFlush(new ClassSeries(course, instructor, term,
+                day.getDayOfWeek(), LocalTime.of(8, 0), Duration.ofMinutes(90), elsewhere,
+                new LinkedHashSet<>(Set.of(others)), Set.of())).getId();
+        for (LocalTime hour : List.of(LocalTime.of(8, 0), LocalTime.of(9, 30),
+                LocalTime.of(11, 0), LocalTime.of(12, 30))) {
+            ZonedDateTime from = day.atTime(hour).atZone(SOFIA);
+            sessions.saveAndFlush(new ClassSession(series, instructor, from,
+                    from.plusMinutes(90), null, SessionStatus.SCHEDULED));
+        }
     }
 
     private void theInstructorTeachesElsewhere(LocalDate day, LocalTime hour) {
