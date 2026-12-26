@@ -160,7 +160,7 @@ class MakeupConfirmationTest extends AbstractIntegrationTest {
                 TRUNCATE proposal_candidate_score, proposal_candidate,
                          makeup_proposal_relaxation, makeup_proposal,
                          suppressed_address, notification_delivery, notification,
-                         change_announcement, class_session, class_series_group,
+                         announcement_journal, change_announcement, class_session, class_series_group,
                          class_series_feature, class_series, course, room_booking, room_feature,
                          room, building_travel, building, academic_calendar, term,
                          group_membership, student, student_group, instructor

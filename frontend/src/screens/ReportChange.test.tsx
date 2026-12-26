@@ -249,4 +249,21 @@ describe("reporting a change on one screen", () => {
     expect(await screen.findByRole("status"))
       .toHaveTextContent("This affects 1 student in CS-2A.");
   });
+
+  it("says how many notifications go out before the button is pressed", async () => {
+    server(anAudience(58, "CS-2A", "CS-2B"));
+    open();
+
+    expect(await screen.findByRole("status"))
+      .toHaveTextContent("Announcing it sends 59 notifications, counting your own copy.");
+  });
+
+  it("promises nothing when the class has nobody in it", async () => {
+    server({ ...anAudience(0), groups: [], notifications: 1 });
+    open();
+
+    const said = await screen.findByRole("status");
+    expect(said).toHaveTextContent("This affects nobody: the class has no students.");
+    expect(said).not.toHaveTextContent("notifications");
+  });
 });

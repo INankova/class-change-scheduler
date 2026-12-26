@@ -41,3 +41,13 @@ export function whoItReaches(affected: AffectedStudents): string {
   }
   return `This affects ${students} across ${String(affected.groups.length)} groups: ${groups}.`;
 }
+
+export function whatGoesOut(affected: AffectedStudents): string {
+  if (affected.groups.length === 0) {
+    return "";
+  }
+  const notices = affected.notifications === 1
+    ? "1 notification"
+    : `${String(affected.notifications)} notifications`;
+  return `Announcing it sends ${notices}, counting your own copy.`;
+}

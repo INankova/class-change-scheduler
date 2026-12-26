@@ -53,5 +53,6 @@ export function anAudience(distinctCount: number, ...codes: string[]) {
       memberCount: distinctCount,
     })),
     distinctCount,
+    notifications: distinctCount + 1,
   };
 }

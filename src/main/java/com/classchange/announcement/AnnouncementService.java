@@ -3,7 +3,6 @@ package com.classchange.announcement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Set;
@@ -49,12 +48,14 @@ public class AnnouncementService {
     private final RoomRepository rooms;
     private final RoomBookingService bookings;
     private final Proposals proposals;
+    private final Journal journal;
     private final Clock clock;
 
     AnnouncementService(AffectedStudentsService affected, ClassSessionRepository sessions,
                         ChangeAnnouncementRepository announcements,
                         ApplicationEventPublisher events, RoomRepository rooms,
-                        RoomBookingService bookings, Proposals proposals, Clock clock,
+                        RoomBookingService bookings, Proposals proposals, Journal journal,
+                        Clock clock,
                         @Value("${classchange.notification.makeup-hold}") Duration makeupHold,
                         @Value("${classchange.notification.reminder-min-interval}")
                         Duration remindAgainAfter) {
@@ -67,6 +68,7 @@ public class AnnouncementService {
         this.rooms = rooms;
         this.bookings = bookings;
         this.proposals = proposals;
+        this.journal = journal;
         this.clock = clock;
     }
 
@@ -94,6 +96,10 @@ public class AnnouncementService {
             throw new ShortNoticeException(session.getId(), until);
         }
 
+        int notices = HowManyNotices.forOneAnnouncement(audience.distinctCount(),
+                change.coverInstructorId());
+        journal.checkThereIsRoomFor(change.actorInstructorId(), notices, now);
+
         ChangeAnnouncement announcement =
                 new ChangeAnnouncement(change, audience.distinctCount(), now);
         if (change.requestMakeup() && !shortNotice) {
@@ -102,6 +108,8 @@ public class AnnouncementService {
             announcement.notified(now, now.plus(UNDO_WINDOW));
         }
         ChangeAnnouncement saved = announcements.saveAndFlush(announcement);
+        journal.record(saved, audience.students().stream().map(AffectedStudent::studentId).toList(),
+                audience.groups().size(), notices, now);
         if (saved.getStatus() == AnnouncementStatus.NOTIFIED) {
             events.publishEvent(describe(saved, audience, false));
         }

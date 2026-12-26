@@ -174,7 +174,7 @@ class MailRefusalTest extends AbstractIntegrationTest {
         RefusingTransport.hostIsDown = false;
         jdbc.execute("""
                 TRUNCATE suppressed_address,
-                         notification_delivery, notification, change_announcement, class_session,
+                         notification_delivery, notification, announcement_journal, change_announcement, class_session,
                          class_series_group, class_series_feature, class_series, course,
                          room_booking, room_feature, room, building_travel, building,
                          academic_calendar, term, group_membership, student, student_group,

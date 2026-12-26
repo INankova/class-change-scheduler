@@ -45,6 +45,16 @@ class DeliveryView {
                         + hours(minutes) + ".";
     }
 
+    String roomAgainIn(String plainly, Instant roomAgainAt) {
+        if (roomAgainAt == null) {
+            return plainly;
+        }
+        long minutes = Math.max(1, ChronoUnit.MINUTES.between(clock.instant(), roomAgainAt));
+        return plainly + " You can announce again in "
+                + (minutes < 60 ? minutes + (minutes == 1 ? " minute" : " minutes")
+                        : hours(minutes)) + ".";
+    }
+
     private boolean tooSoonAfter(Instant reminded) {
         return reminded != null
                 && Duration.between(reminded, clock.instant()).compareTo(remindAgainAfter) < 0;

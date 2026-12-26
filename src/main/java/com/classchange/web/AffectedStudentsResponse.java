@@ -7,5 +7,5 @@ import java.util.UUID;
 import com.classchange.scheduling.AffectedGroup;
 
 public record AffectedStudentsResponse(UUID sessionId, LocalDate on, List<AffectedGroup> groups,
-                                       int distinctCount) {
+                                       int distinctCount, int notifications) {
 }

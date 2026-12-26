@@ -85,5 +85,9 @@ classchange:
     reminder-min-interval: PT12H
     reminder-lead: PT24H
     reminder-sweep-interval: 300s
+  announcement:
+    # docs/design.md §8.7
+    announcements-an-hour: 20
+    notifications-an-hour: 500
   rooms:
     unknown-route-minutes: 20

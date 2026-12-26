@@ -57,6 +57,9 @@ class AnnouncementTest extends AbstractIntegrationTest {
     private ChangeAnnouncementRepository stored;
 
     @Autowired
+    private Journal journal;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -95,7 +98,7 @@ class AnnouncementTest extends AbstractIntegrationTest {
     @AfterEach
     void emptyTheSchema() {
         jdbc.execute("""
-                TRUNCATE change_announcement, class_session, class_series_group,
+                TRUNCATE announcement_journal, change_announcement, class_session, class_series_group,
                          class_series_feature, class_series, course, room_booking, room_feature,
                          room, building_travel, building, academic_calendar, term,
                          group_membership, student, student_group, instructor
@@ -112,6 +115,12 @@ class AnnouncementTest extends AbstractIntegrationTest {
         assertThat(announcement.getAffectedStudentCount()).isEqualTo(2);
         assertThat(announcement.getCreatedAt()).isEqualTo(TestClockConfig.START);
         assertThat(stored.findBySessionIdOrderByCreatedAt(session)).hasSize(1);
+    }
+
+    @Test
+    void theShippedCeilingIsTheOneTheDesignNames() {
+        assertThat(journal.roomLeftFor(UUID.randomUUID()))
+                .isEqualTo(new Journal.Room(20, 500));
     }
 
     @Test
