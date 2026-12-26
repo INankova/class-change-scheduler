@@ -48,6 +48,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.search.Search;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -57,6 +59,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 @Import(MailRefusalTest.RefusingTransport.class)
 class MailRefusalTest extends AbstractIntegrationTest {
@@ -123,6 +126,9 @@ class MailRefusalTest extends AbstractIntegrationTest {
 
     @Autowired
     private AnnouncementService announcements;
+
+    @Autowired
+    private MeterRegistry meters;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -266,6 +272,48 @@ class MailRefusalTest extends AbstractIntegrationTest {
 
         assertThat(RefusingTransport.accepted).doesNotContain("s1@example.edu");
         assertThat(outbox.dueNow()).hasSize(2);
+    }
+
+    @Test
+    void whatBecameOfEachEmailedNoticeIsCounted() {
+        double sentBefore = counted("sent");
+        double bouncedBefore = counted("bounced");
+        double failedBefore = counted("failed");
+        announce();
+        testClock.advance(PAST_THE_WINDOW);
+        RefusingTransport.hostIsDown = true;
+
+        outbox.dispatchWhatIsDue();
+
+        assertThat(counted("failed")).isEqualTo(failedBefore + 3);
+        assertThat(counted("sent")).isEqualTo(sentBefore);
+
+        RefusingTransport.hostIsDown = false;
+        RefusingTransport.rejectForGood = "s1@example.edu";
+        testClock.advance(Duration.ofMinutes(1));
+
+        outbox.dispatchWhatIsDue();
+
+        assertThat(counted("bounced")).isEqualTo(bouncedBefore + 1);
+        assertThat(counted("sent")).isEqualTo(sentBefore + 2);
+        assertThat(gauge("email.bounce_rate"))
+                .isEqualTo(counted("bounced") / everyAttempt(), within(1e-9));
+        assertThat(gauge("email.failure_rate"))
+                .isEqualTo((counted("bounced") + counted("failed") + counted("given-up"))
+                        / everyAttempt(), within(1e-9));
+    }
+
+    private double counted(String outcome) {
+        Search found = meters.find("email.delivery").tag("outcome", outcome);
+        return found.counter() == null ? 0 : found.counter().count();
+    }
+
+    private double everyAttempt() {
+        return counted("sent") + counted("bounced") + counted("failed") + counted("given-up");
+    }
+
+    private double gauge(String name) {
+        return meters.get(name).gauge().value();
     }
 
     private int suppressedFor(String email) {

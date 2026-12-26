@@ -175,7 +175,7 @@ public class AnnouncementService {
         announcement.remindedAt(now, automatic);
         events.publishEvent(new ChangeReminded(
                 describe(announcements.saveAndFlush(announcement), audience, false),
-                nudgeTheUnread));
+                nudgeTheUnread, automatic));
     }
 
     @Transactional(readOnly = true)

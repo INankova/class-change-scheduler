@@ -35,12 +35,14 @@ class NotificationWriter {
     private final ObjectMapper json;
     private final DispatchWindow window;
     private final LiveNotices live;
+    private final DeliveryMetrics deliveryMetrics;
     private final Clock clock;
 
     NotificationWriter(NotificationRepository notices, NotificationDeliveryRepository deliveries,
                        SuppressedAddressRepository suppressed, StudentRepository students,
                        InstructorRepository instructors, ObjectMapper json, DispatchWindow window,
-                       LiveNotices live, Clock clock) {
+                       LiveNotices live, DeliveryMetrics deliveryMetrics, Clock clock) {
+        this.deliveryMetrics = deliveryMetrics;
         this.notices = notices;
         this.deliveries = deliveries;
         this.suppressed = suppressed;
@@ -118,6 +120,9 @@ class NotificationWriter {
                 .map(Notification::getRecipientStudentId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
+        if (reminded.automatic()) {
+            deliveryMetrics.readByTheReminder(standing);
+        }
         tellThoseWhoJoinedSince(announced, standing, alreadyTold, now);
         if (reminded.nudgeTheUnread()) {
             Set<UUID> stillAffected = Set.copyOf(announced.studentIds());

@@ -45,6 +45,8 @@ import com.classchange.support.TestClockConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.search.Search;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -75,6 +77,9 @@ class ReminderTest extends AbstractIntegrationTest {
 
     @Autowired
     private NotificationDeliveryRepository deliveries;
+
+    @Autowired
+    private MeterRegistry meters;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -341,6 +346,42 @@ class ReminderTest extends AbstractIntegrationTest {
 
         assertThat(emailStateOf(studentIds.getFirst())).isEqualTo("PENDING");
         assertThat(remindersQueuedFor(studentIds.getFirst())).isZero();
+    }
+
+    @Test
+    void howManyHadReadItByTheDayBeforeIsRecordedWhenTheRemindersGoOut() {
+        announceTo(4);
+        everyEmailHasGoneOut();
+        inbox.open(studentIds.getFirst(), noticeFor(studentIds.getFirst()));
+        double readBefore = readRateTotal();
+        double timesBefore = readRateCount();
+        testClock.moveTo(WELL_AHEAD.minus(Duration.ofHours(23)));
+
+        reminders.remindAboutWhatIsAboutToHappen();
+
+        assertThat(readRateCount()).isEqualTo(timesBefore + 1);
+        assertThat(readRateTotal() - readBefore).isEqualTo(0.25);
+    }
+
+    @Test
+    void aReminderTheInstructorAsksForHimselfIsNotTheDayBeforeAndIsNotRecorded() {
+        UUID announcementId = announceTo(4);
+        everyEmailHasGoneOut();
+        double timesBefore = readRateCount();
+
+        announcements.remind(announcementId, instructor);
+
+        assertThat(readRateCount()).isEqualTo(timesBefore);
+    }
+
+    private double readRateCount() {
+        Search found = meters.find("read_rate_at_T24h");
+        return found.summary() == null ? 0 : found.summary().count();
+    }
+
+    private double readRateTotal() {
+        Search found = meters.find("read_rate_at_T24h");
+        return found.summary() == null ? 0 : found.summary().totalAmount();
     }
 
     private UUID announceTo(int studentCount) {

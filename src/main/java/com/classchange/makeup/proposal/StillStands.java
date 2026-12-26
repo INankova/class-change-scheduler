@@ -50,7 +50,8 @@ public class StillStands {
             throw new StaleProposalException(announcementId, candidateId, inTheWay);
         }
         return new ChosenSlot(proposal.getId(), candidateId, only.date(),
-                SlotGrid.timeOf(only.startSlot()), only.roomId(), asItStandsNow.campusZone());
+                SlotGrid.timeOf(only.startSlot()), only.roomId(), asItStandsNow.campusZone(),
+                chosen.place(), proposal.chosenByHand());
     }
 
     private static List<Obstacle> whatStandsInTheWayOf(Candidate only,
