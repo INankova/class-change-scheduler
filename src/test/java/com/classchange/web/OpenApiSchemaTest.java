@@ -46,6 +46,7 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
                 .contains("/api/sessions/{sessionId}", "/api/instructors/me/awaiting-makeup",
                         "/api/announcements/{announcementId}/calendars",
                         "/api/announcements/{announcementId}/delivery",
+                        "/api/students/me/week",
                         "/api/notifications/{notificationId}/calendar",
                         "/api/notifications/stream",
                         "/api/announcements/{announcementId}/makeup-suggestions/{candidateId}"
@@ -57,6 +58,7 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
                         "LimitingFactor", "WhatBlockedIt", "CalendarsResponse", "Calendar",
                         "Span", "WhoWillHear", "ConfirmedMakeup", "StaleProposal",
                         "DeliveryResponse", "Unread", "Failed", "InboxResponse", "InboxCard",
-                        "Clash", "NewTime");
+                        "Clash", "NewTime", "StudentWeekResponse", "StudentDay", "StudentHour",
+                        "MadeUpFor");
     }
 }

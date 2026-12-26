@@ -24,5 +24,8 @@ interface NotificationRepository extends JpaRepository<Notification, UUID> {
     Optional<Notification> findByIdAndRecipientStudentIdAndWithdrawnAtIsNull(UUID notificationId,
                                                                              UUID studentId);
 
+    List<Notification> findByRecipientStudentIdAndAnnouncementIdInAndWithdrawnAtIsNull(
+            UUID studentId, Collection<UUID> announcementIds);
+
     long countByRecipientStudentIdAndReadAtIsNullAndWithdrawnAtIsNull(UUID studentId);
 }

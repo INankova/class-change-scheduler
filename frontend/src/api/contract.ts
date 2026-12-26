@@ -135,3 +135,23 @@ export type NoticeKind = InboxCard["kind"];
 export type InboxResponse = Instead<AlwaysSent<Schemas["InboxResponse"]>, {
   items: InboxCard[];
 }>;
+
+export type MadeUpFor = AlwaysSent<Schemas["MadeUpFor"]>;
+
+export type StudentHour = Instead<AlwaysSent<Schemas["StudentHour"]>, {
+  roomCode: string | null;
+  said: string | null;
+  reason: string | null;
+  movedTo: NewTime | null;
+  madeUpFor: MadeUpFor | null;
+  noticeId: string | null;
+  clashesWith: Clash | null;
+}>;
+
+export type StudentDay = Instead<AlwaysSent<Schemas["StudentDay"]>, {
+  hours: StudentHour[];
+}>;
+
+export type StudentWeekResponse = Instead<AlwaysSent<Schemas["StudentWeekResponse"]>, {
+  days: StudentDay[];
+}>;

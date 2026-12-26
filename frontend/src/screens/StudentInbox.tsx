@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import {
   NOTHING_HAS_CHANGED, byDay, dayHeading, todayWhereTheyAre, unreadBadge, useInbox,
   useNoticesArriving,
@@ -16,12 +17,16 @@ export default function StudentInbox() {
     <main className="mx-auto max-w-md p-4 pb-16">
       <header className="flex items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold">Your classes</h1>
-        {badge !== null && (
+        <Link to="/schedule" className="text-sm text-sky-700 underline">Your week</Link>
+      </header>
+
+      {badge !== null && (
+        <p className="mt-1">
           <span className="rounded-full bg-sky-600 px-2 py-0.5 text-xs font-medium text-white">
             {badge}
           </span>
-        )}
-      </header>
+        </p>
+      )}
 
       {arriving === "polling" && (
         <p className="mt-1 text-xs text-slate-500">

@@ -50,7 +50,11 @@ export function hoursDown(): string[] {
 }
 
 export function isStruckThrough(session: WeekSession): boolean {
-  return session.status === "CANCELLED" || session.status === "RESCHEDULED";
+  if (session.status === "CANCELLED" || session.status === "RESCHEDULED") {
+    return true;
+  }
+  const change = session.change;
+  return change !== null && (change.type === "CANCELLATION" || change.type === "RESCHEDULE");
 }
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

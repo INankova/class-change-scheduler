@@ -1,6 +1,9 @@
 package com.classchange.notification;
 
 import java.time.Clock;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,6 +37,21 @@ public class StudentInbox {
                         studentId, page)
                 : notices.findByRecipientStudentIdAndWithdrawnAtIsNullOrderByCreatedAtDesc(studentId, page);
         return found.map(this::describe);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, InboxItem> whatTheyWereTold(UUID studentId,
+                                                 Collection<UUID> announcementIds) {
+        if (announcementIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, InboxItem> told = new HashMap<>();
+        for (Notification notice : notices
+                .findByRecipientStudentIdAndAnnouncementIdInAndWithdrawnAtIsNull(studentId,
+                        announcementIds)) {
+            told.put(notice.getAnnouncementId(), describe(notice));
+        }
+        return told;
     }
 
     @Transactional(readOnly = true)
