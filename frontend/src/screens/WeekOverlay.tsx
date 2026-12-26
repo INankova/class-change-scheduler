@@ -1,14 +1,20 @@
 import {
-  closedOn, envelopeOf, hoursDownTheSide, placeOf, spansOn, spokenBusy,
+  closedOn, envelopeOf, hoursDownTheSide, placeOf, spansOn, spokenBusy, spokenGhost,
 } from "../api/calendars";
+import { everyHalfHour, isPicked, spokenPick, untilTheNext } from "../api/feasibility";
+import type { Pick } from "../api/feasibility";
 import { shortDate, spokenDate } from "../api/week";
-import type { CalendarsResponse, Half, RankedSlot, SuggestedSlot } from "../api/contract";
+import type { CalendarsResponse, Half } from "../api/contract";
 
-export default function WeekOverlay({ answer, showing, onToggle, ghost }: {
+export default function WeekOverlay({ answer, showing, onToggle, ghost, picking, picked,
+                                      onPick }: {
   answer: CalendarsResponse;
   showing: Set<string>;
   onToggle: (calendarId: string) => void;
-  ghost: RankedSlot | SuggestedSlot | null;
+  ghost: Half[];
+  picking: boolean;
+  picked: Pick | null;
+  onPick: (date: string, startsAt: string) => void;
 }) {
   const envelope = envelopeOf(answer.teachingHours);
   const shown = answer.calendars.filter((calendar) => showing.has(calendar.id));
@@ -87,12 +93,27 @@ export default function WeekOverlay({ answer, showing, onToggle, ghost }: {
               </div>
             )))}
 
-            {ghost?.halves.filter((half: Half) => half.date === day).map((half: Half) => (
+            {picking && everyHalfHour(envelope).map((startsAt) => (
+              <button
+                key={`pick-${startsAt}`}
+                type="button"
+                aria-pressed={isPicked(picked, day, startsAt)}
+                aria-label={spokenPick(day, startsAt)}
+                onClick={() => { onPick(day, startsAt); }}
+                className="absolute inset-x-0 z-10 border-t border-dotted border-slate-200
+                  hover:bg-slate-900/10 aria-pressed:bg-slate-900/20"
+                style={placeOf({ date: day, startsAt, endsAt: untilTheNext(startsAt) },
+                  envelope)}
+              />
+            ))}
+
+            {ghost.filter((half) => half.date === day).map((half) => (
               <div
                 key={`ghost-${half.startsAt}`}
-                aria-label={`this slot ${half.startsAt}–${half.endsAt} in ${half.roomCode}`}
-                className="absolute inset-x-0 flex items-center justify-center rounded
-                  border-2 border-dashed border-slate-900 bg-white/80 text-[0.65rem] font-medium"
+                aria-label={spokenGhost(half)}
+                className="pointer-events-none absolute inset-x-0 z-20 flex items-center
+                  justify-center rounded border-2 border-dashed border-slate-900 bg-white/80
+                  text-[0.65rem] font-medium"
                 style={placeOf({ date: half.date, startsAt: half.startsAt, endsAt: half.endsAt },
                   envelope)}
               >

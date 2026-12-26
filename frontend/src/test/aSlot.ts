@@ -1,5 +1,6 @@
 import type {
-  CalendarsResponse, SuggestedSlot, SuggestionsResponse, WhatBlockedIt, WhoCannotAttend,
+  CalendarsResponse, Feasibility, RoomChoice, SuggestedSlot, SuggestionsResponse, WhatBlockedIt,
+  WhoCannotAttend,
 } from "../api/contract";
 
 export function aSlot(candidateId: string, date: string, canAttend = 3): SuggestedSlot {
@@ -173,3 +174,81 @@ export function answeringEverything(slots: SuggestionsResponse, answers: {
     }));
   };
 }
+
+export const THE_ROOM = "44444444-4444-4444-4444-444444444444";
+export const ANOTHER_ROOM = "44444444-4444-4444-4444-444444444445";
+
+export function aFreeRoom(roomId = THE_ROOM, code = "N-101"): RoomChoice {
+  return { roomId, code, capacity: 40, free: true, tight: false, said: "40 seats" };
+}
+
+export function aTakenRoom(roomId = THE_ROOM, code = "N-101"): RoomChoice {
+  return { roomId, code, capacity: 40, free: false, tight: false, said: "taken then" };
+}
+
+export function anHourWeighed(partly: Partial<Feasibility> = {}): Feasibility {
+  return {
+    date: "2026-03-04",
+    startTime: "14:00",
+    endTime: "15:30",
+    zoneId: "Europe/Sofia",
+    canBeTaken: true,
+    said: "Nothing is in the way and everyone can attend.",
+    inTheWay: [],
+    attendance: { canAttend: 3, total: 3 },
+    whoCannotAttend: [],
+    rooms: [aFreeRoom()],
+    ...partly,
+  };
+}
+
+export function anHourOutOfReach(said: string): Feasibility {
+  return {
+    date: "2026-05-20",
+    startTime: "14:00",
+    endTime: null,
+    zoneId: null,
+    canBeTaken: false,
+    said,
+    inTheWay: [],
+    attendance: null,
+    whoCannotAttend: [],
+    rooms: [],
+  };
+}
+
+export function answeringAPick(slots: SuggestionsResponse, answers: {
+  weighed?: Feasibility | ((url: string) => Feasibility);
+  manual?: { status: number; body: unknown };
+  confirm?: { status: number; body: unknown };
+  week?: CalendarsResponse;
+} = {}) {
+  return (to: RequestInfo | URL) => {
+    const url = typeof to === "string" ? to : to instanceof URL ? to.href : to.url;
+    const asJson = (status: number, body: unknown) =>
+      Promise.resolve(new Response(JSON.stringify(body), {
+        status, headers: { "Content-Type": "application/json" },
+      }));
+    if (url.includes("/feasibility")) {
+      const weighed = answers.weighed ?? anHourWeighed();
+      return asJson(200, typeof weighed === "function" ? weighed(url) : weighed);
+    }
+    if (url.includes("/manual")) {
+      const answer = answers.manual
+        ?? { status: 200, body: { candidateId: TOOK_IT_BY_HAND } };
+      return asJson(answer.status, answer.body);
+    }
+    if (url.includes("/confirm")) {
+      const answer = answers.confirm ?? { status: 200, body: confirmedAt() };
+      return asJson(answer.status, answer.body);
+    }
+    if (url.includes("/calendars")) {
+      return asJson(200, answers.week ?? (url.includes("from=2026-03-09")
+        ? anotherWeek()
+        : aCalendarWeek()));
+    }
+    return asJson(200, slots);
+  };
+}
+
+export const TOOK_IT_BY_HAND = "bbbbbbbb-0000-0000-0000-000000000001";

@@ -27,4 +27,7 @@ export const cacheKeys = {
 
   schedule: (studentId: string, from: string) =>
     ["schedule", studentId, from] as const,
+
+  feasibility: (announcementId: string, date: string, startTime: string, roomId: string) =>
+    ["announcement", announcementId, "feasibility", date, startTime, roomId] as const,
 };
