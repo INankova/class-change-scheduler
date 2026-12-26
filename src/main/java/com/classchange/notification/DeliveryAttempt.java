@@ -42,7 +42,8 @@ public class DeliveryAttempt {
         }
         Instant now = clock.instant();
         try {
-            sender.send(waiting.stream().map(NotificationDelivery::getNotificationId).toList());
+            sender.send(waiting.stream().map(NotificationDelivery::getNotificationId).toList(),
+                    waiting.getFirst().isReminder());
             waiting.forEach(delivery -> delivery.sent(now));
         } catch (EmailRefusedForeverException e) {
             waiting.forEach(delivery -> delivery.bounced(now, e.getMessage()));

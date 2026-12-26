@@ -72,5 +72,7 @@ classchange:
     base-url: ${APP_BASE_URL:http://localhost:8080}
     from: ${MAIL_FROM:no-reply@example.edu}
     reminder-min-interval: PT12H
+    reminder-lead: PT24H
+    reminder-sweep-interval: 300s
   rooms:
     unknown-route-minutes: 20

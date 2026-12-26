@@ -22,4 +22,7 @@ public interface ChangeAnnouncementRepository extends JpaRepository<ChangeAnnoun
 
     List<ChangeAnnouncement> findByStatusAndMakeupHoldUntilLessThanEqualOrderByCreatedAt(
             AnnouncementStatus status, Instant deadline);
+
+    List<ChangeAnnouncement> findByStatusAndAutoRemindedAtIsNullOrderByCreatedAt(
+            AnnouncementStatus status);
 }

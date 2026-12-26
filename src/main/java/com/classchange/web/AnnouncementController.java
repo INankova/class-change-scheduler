@@ -7,7 +7,9 @@ import com.classchange.announcement.AnnouncementService;
 import com.classchange.announcement.ChangeAnnouncement;
 import com.classchange.announcement.MakeupAlreadyScheduledException;
 import com.classchange.announcement.NoRecipientsException;
+import com.classchange.announcement.NothingToRemindAboutException;
 import com.classchange.announcement.NothingToWithdrawException;
+import com.classchange.announcement.RemindedTooRecentlyException;
 import com.classchange.announcement.ShortNoticeException;
 import com.classchange.announcement.UnknownAnnouncementException;
 import com.classchange.announcement.WithdrawalTooLateException;
@@ -61,6 +63,13 @@ class AnnouncementController {
         announcements.withdraw(announcementId, instructorId);
     }
 
+    @PostMapping("/{announcementId}/reminders")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void remind(@RequestHeader("X-Instructor-Id") UUID instructorId,
+                @PathVariable UUID announcementId) {
+        announcements.remind(announcementId, instructorId);
+    }
+
     @GetMapping("/{announcementId}/delivery")
     DeliveryResponse delivery(@RequestHeader("X-Instructor-Id") UUID instructorId,
                               @PathVariable UUID announcementId) {
@@ -83,9 +92,15 @@ class AnnouncementController {
 
     @ExceptionHandler({ NoRecipientsException.class, MakeupAlreadyScheduledException.class,
             ShortNoticeException.class, WithdrawalTooLateException.class,
-            NothingToWithdrawException.class })
+            NothingToWithdrawException.class, NothingToRemindAboutException.class })
     @ResponseStatus(HttpStatus.CONFLICT)
     Refusal refused(IllegalStateException e) {
         return new Refusal(e.getMessage());
+    }
+
+    @ExceptionHandler(RemindedTooRecentlyException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    Refusal tooSoon(RemindedTooRecentlyException e) {
+        return new Refusal(view.notAgainUntil(e.getCanRemindFrom()));
     }
 }

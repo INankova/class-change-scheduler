@@ -5,5 +5,5 @@ import java.util.UUID;
 
 public interface EmailSender {
 
-    void send(List<UUID> notificationIds);
+    void send(List<UUID> notificationIds, boolean asReminder);
 }

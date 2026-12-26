@@ -45,7 +45,7 @@ class MailEmailSender implements EmailSender {
     }
 
     @Override
-    public void send(List<UUID> notificationIds) {
+    public void send(List<UUID> notificationIds, boolean asReminder) {
         List<Notification> found = notices.findAllById(notificationIds);
         if (found.size() != notificationIds.size()) {
             throw new UnknownNotificationException(notificationIds.getFirst());
@@ -57,7 +57,7 @@ class MailEmailSender implements EmailSender {
                 .toList();
         NoticeMail body = NoticeMail.of(found.getFirst().getRecipientStudentId() == null
                 ? null
-                : links.forNotices(notificationIds), items);
+                : links.forNotices(notificationIds), items, asReminder);
         Instant stamp = clock.instant();
 
         MimeMessage message = mail.createMimeMessage();

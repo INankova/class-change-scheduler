@@ -112,6 +112,7 @@ export type FailedDelivery = AlwaysSent<Schemas["Failed"]>;
 
 export type DeliveryReport = Instead<AlwaysSent<Schemas["DeliveryResponse"]>, {
   notifiedAt: string | null;
+  lastRemindedAt: string | null;
   unread: Unread[];
   failed: FailedDelivery[];
 }>;

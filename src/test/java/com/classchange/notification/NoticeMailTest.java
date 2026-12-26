@@ -20,6 +20,26 @@ class NoticeMailTest {
     }
 
     @Test
+    void aReminderSaysSoBeforeAnythingElseInTheSubject() {
+        NoticeMail reminder = NoticeMail.of(LINK,
+                List.of(new Noticed(NotificationKind.CANCELLATION, FACTS)), true);
+
+        assertThat(reminder.subject())
+                .isEqualTo("Reminder: Cancelled: Databases — Tue 13 Jan, 10:00");
+        assertThat(reminder.text())
+                .isEqualTo(NoticeMail.of(LINK, NotificationKind.CANCELLATION, FACTS).text());
+    }
+
+    @Test
+    void aReminderAboutSeveralChangesStillCountsThem() {
+        NoticeMail reminder = NoticeMail.of(LINK,
+                List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
+                        new Noticed(NotificationKind.CANCELLATION, other())), true);
+
+        assertThat(reminder.subject()).isEqualTo("Reminder: 2 changes to your classes");
+    }
+
+    @Test
     void aDigestCountsTheChangesBecauseNoSubjectHoldsFiveOfThem() {
         NoticeMail mail = NoticeMail.of(LINK, List.of(new Noticed(NotificationKind.CANCELLATION, FACTS),
                 new Noticed(NotificationKind.CANCELLATION, other())));

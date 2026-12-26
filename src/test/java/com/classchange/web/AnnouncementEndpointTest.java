@@ -160,6 +160,60 @@ class AnnouncementEndpointTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.unread.length()").value(2));
     }
 
+    @Test
+    void thePanelSaysNoReminderHasGoneOutYet() throws Exception {
+        String announcementId = announce(aSessionWith(2));
+
+        mvc.perform(get("/api/announcements/{id}/delivery", announcementId)
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastRemindedAt").doesNotExist())
+                .andExpect(jsonPath("$.canRemind").value(true))
+                .andExpect(jsonPath("$.reminders")
+                        .value("No reminder has gone out yet."
+                                + " The automatic one goes a day before the class."));
+    }
+
+    @Test
+    void aReminderIsSentAndThenShowsOnThePanel() throws Exception {
+        String announcementId = announce(aSessionWith(2));
+
+        mvc.perform(post("/api/announcements/{id}/reminders", announcementId)
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/announcements/{id}/delivery", announcementId)
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastRemindedAt").value("2026-03-02T09:00:00Z"))
+                .andExpect(jsonPath("$.canRemind").value(false))
+                .andExpect(jsonPath("$.reminders").value("Last reminder just now."
+                        + " That reminder went out recently. You can send another in 12 hours."));
+    }
+
+    @Test
+    void aSecondReminderTooSoonIsRefusedWithTheWaitInWords() throws Exception {
+        String announcementId = announce(aSessionWith(2));
+        mvc.perform(post("/api/announcements/{id}/reminders", announcementId)
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/announcements/{id}/reminders", announcementId)
+                        .header("X-Instructor-Id", INSTRUCTOR))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value("That reminder went out recently."
+                        + " You can send another in 12 hours."));
+    }
+
+    @Test
+    void nobodyElseCanRemindAboutSomebodyElsesClass() throws Exception {
+        String announcementId = announce(aSessionWith(2));
+
+        mvc.perform(post("/api/announcements/{id}/reminders", announcementId)
+                        .header("X-Instructor-Id", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
     private void couldNotBeEmailed(String announcementId, String email, String reason) {
         jdbc.update("""
                 UPDATE notification_delivery SET status = 'BOUNCED', failure_reason = ?

@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -353,6 +354,55 @@ class EmailDeliveryTest extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(served.replace("\r\n", "\n")).isEqualTo(emailed.replace("\r\n", "\n"));
+    }
+
+    @Test
+    void aReminderArrivesAsASecondEmailThatSaysItIsOne() throws Exception {
+        UUID announcementId = announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION,
+                aSessionWith(1), instructor, "Illness", "Sorry about this", false, false)).getId();
+        testClock.advance(PAST_THE_WINDOW);
+        outbox.dispatchWhatIsDue();
+
+        announcements.remind(announcementId, instructor);
+        testClock.advance(PAST_THE_WINDOW);
+        outbox.dispatchWhatIsDue();
+
+        assertThat(subjectsSentTo("s1@example.edu")).containsExactly("Cancelled: Databases — Tue 14 Apr, 10:00",
+                "Reminder: Cancelled: Databases — Tue 14 Apr, 10:00");
+    }
+
+    @Test
+    void aReminderIsPostedApartFromANoticeGoingOutAtTheSameMoment() throws Exception {
+        UUID first = aSessionWith(1);
+        UUID second = aMeetingOfTheSeries(WELL_AHEAD.plus(Duration.ofDays(7)));
+        UUID announcementId = announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION,
+                first, instructor, "Illness", null, false, false)).getId();
+        testClock.advance(PAST_THE_WINDOW);
+        outbox.dispatchWhatIsDue();
+        MAIL.purgeEmailFromAllMailboxes();
+
+        announcements.remind(announcementId, instructor);
+        announcements.announce(AnnounceChange.of(ChangeType.CANCELLATION, second, instructor,
+                "Illness", null, false, false));
+        testClock.advance(PAST_THE_WINDOW);
+        outbox.dispatchWhatIsDue();
+
+        assertThat(subjectsSentTo("s1@example.edu")).containsExactlyInAnyOrder(
+                "Reminder: Cancelled: Databases — Tue 14 Apr, 10:00",
+                "Cancelled: Databases — Tue 21 Apr, 10:00");
+    }
+
+    private List<String> subjectsSentTo(String address) {
+        return Arrays.stream(MAIL.getReceivedMessages())
+                .filter(message -> addressOf(message).equals(address))
+                .map(message -> {
+                    try {
+                        return message.getSubject();
+                    } catch (jakarta.mail.MessagingException e) {
+                        throw new AssertionError(e);
+                    }
+                })
+                .toList();
     }
 
     private UUID announceAndDispatch() {
