@@ -78,9 +78,22 @@ describe("which classes are struck through", () => {
     expect(isStruckThrough(anHour("2026-04-14", "10:00", { status: "RESCHEDULED" }))).toBe(true);
   });
 
+  it("strikes a class whose change still stands, whatever the row says", () => {
+    expect(isStruckThrough(anHour("2026-04-14", "10:00", {
+      change: announcedAs("SOME", "1 of 3 have opened it"),
+    }))).toBe(true);
+    expect(isStruckThrough(anHour("2026-04-14", "10:00", {
+      change: announcedAs("SOME", "1 of 3 have opened it", { type: "RESCHEDULE", said: "Moved" }),
+    }))).toBe(true);
+  });
+
   it("leaves the ones that are", () => {
     expect(isStruckThrough(anHour("2026-04-14", "10:00"))).toBe(false);
     expect(isStruckThrough(anHour("2026-04-14", "10:00", { status: "MAKEUP" }))).toBe(false);
     expect(isStruckThrough(anHour("2026-04-14", "10:00", { status: "COMPLETED" }))).toBe(false);
+    expect(isStruckThrough(anHour("2026-04-14", "10:00", {
+      change: announcedAs("SOME", "1 of 3 have opened it",
+        { type: "ABSENCE", said: "You will be away" }),
+    }))).toBe(false);
   });
 });

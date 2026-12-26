@@ -6,6 +6,7 @@ import InstructorWeek from "./screens/InstructorWeek";
 import MakeUp from "./screens/MakeUp";
 import ReportChange from "./screens/ReportChange";
 import StudentInbox from "./screens/StudentInbox";
+import StudentWeek from "./screens/StudentWeek";
 import { useAccess } from "./access/access";
 
 function Start() {
@@ -29,6 +30,7 @@ export default function App() {
       </Route>
       <Route element={<RequiresAccess role="student" />}>
         <Route path="/inbox" element={<StudentInbox />} />
+        <Route path="/schedule" element={<StudentWeek />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

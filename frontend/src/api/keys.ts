@@ -24,4 +24,7 @@ export const cacheKeys = {
 
   inbox: (studentId: string, page: number) =>
     ["inbox", studentId, page] as const,
+
+  schedule: (studentId: string, from: string) =>
+    ["schedule", studentId, from] as const,
 };

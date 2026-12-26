@@ -1,14 +1,12 @@
 package com.classchange.web;
 
 import java.time.ZoneId;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import com.classchange.announcement.AnnouncementStatus;
 import com.classchange.announcement.ChangeAnnouncement;
-import com.classchange.announcement.ChangeAnnouncementRepository;
 import com.classchange.announcement.ChangeType;
 import com.classchange.notification.AnnouncementDelivery;
 import com.classchange.notification.DeliveryTally;
@@ -18,36 +16,25 @@ import org.springframework.stereotype.Component;
 @Component
 class WeekView {
 
-    private final ChangeAnnouncementRepository announcements;
+    private final StandingChanges standing;
     private final AnnouncementDelivery delivery;
 
-    WeekView(ChangeAnnouncementRepository announcements, AnnouncementDelivery delivery) {
-        this.announcements = announcements;
+    WeekView(StandingChanges standing, AnnouncementDelivery delivery) {
+        this.standing = standing;
         this.delivery = delivery;
     }
 
     List<WeekSession> of(List<ScheduledHour> hours) {
-        Map<UUID, ChangeAnnouncement> standing = standingFor(hours.stream()
+        Map<UUID, ChangeAnnouncement> changes = standing.onSessions(hours.stream()
                 .map(ScheduledHour::sessionId)
                 .toList());
-        Map<UUID, DeliveryTally> tallies = delivery.tallies(standing.values().stream()
+        Map<UUID, DeliveryTally> tallies = delivery.tallies(changes.values().stream()
                 .map(ChangeAnnouncement::getId)
                 .toList());
 
         return hours.stream()
-                .map(hour -> present(hour, changeOn(standing.get(hour.sessionId()), tallies)))
+                .map(hour -> present(hour, changeOn(changes.get(hour.sessionId()), tallies)))
                 .toList();
-    }
-
-    private Map<UUID, ChangeAnnouncement> standingFor(List<UUID> sessionIds) {
-        Map<UUID, ChangeAnnouncement> standing = new HashMap<>();
-        for (ChangeAnnouncement announcement
-                : announcements.findBySessionIdInOrderByCreatedAt(sessionIds)) {
-            if (announcement.getStatus() != AnnouncementStatus.WITHDRAWN) {
-                standing.put(announcement.getSessionId(), announcement);
-            }
-        }
-        return standing;
     }
 
     private static Change changeOn(ChangeAnnouncement announcement,

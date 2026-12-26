@@ -48,6 +48,13 @@ describe("the student's inbox", () => {
     globalThis.sessionStorage.clear();
   });
 
+  it("offers the timetable as the next step", async () => {
+    showing([aNotice()]);
+
+    expect(await screen.findByRole("link", { name: "Your week" }))
+      .toHaveAttribute("href", "/schedule");
+  });
+
   it("groups the notices by the day they arrived, newest day first", async () => {
     showing([
       aNotice({ id: "a", arrivedOn: "2026-04-11" }),
