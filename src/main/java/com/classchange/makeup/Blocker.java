@@ -5,5 +5,6 @@ public enum Blocker {
     INSTRUCTOR,
     GROUPS,
     ROOM,
-    NOTICE
+    NOTICE,
+    DAY_FULL
 }

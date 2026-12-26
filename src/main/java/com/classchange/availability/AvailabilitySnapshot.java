@@ -21,7 +21,26 @@ public record AvailabilitySnapshot(ZoneId campusZone, List<LocalDate> days,
                                    Map<UUID, List<GroupSession>> groupSessions,
                                    TravelTimes travelTimes,
                                    List<Preference> instructorPreferences,
-                                   List<RoomSlots> eligibleRooms) {
+                                   List<RoomSlots> eligibleRooms, DailyLoad dailyLoad) {
+
+    public AvailabilitySnapshot(ZoneId campusZone, List<LocalDate> days,
+                                Duration sessionDuration, int distinctHeadcount,
+                                Set<Feature> requiredFeatures, UUID originalRoomId,
+                                LocalDate originalDate, LocalTime originalStartTime,
+                                long[] instructorFree, long[] calendarOpen, long[] periodStarts,
+                                Map<UUID, long[]> groupFree, Map<UUID, Integer> groupSizes,
+                                Map<UUID, Set<UUID>> studentMemberships,
+                                Map<UUID, long[]> otherGroupBusy,
+                                Map<UUID, List<GroupSession>> groupSessions,
+                                TravelTimes travelTimes,
+                                List<Preference> instructorPreferences,
+                                List<RoomSlots> eligibleRooms) {
+        this(campusZone, days, sessionDuration, distinctHeadcount, requiredFeatures,
+                originalRoomId, originalDate, originalStartTime, instructorFree, calendarOpen,
+                periodStarts, groupFree, groupSizes, studentMemberships, otherGroupBusy,
+                groupSessions, travelTimes, instructorPreferences, eligibleRooms,
+                DailyLoad.noCeiling());
+    }
 
     public AvailabilitySnapshot {
         days = List.copyOf(days);

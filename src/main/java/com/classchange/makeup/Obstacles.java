@@ -105,6 +105,9 @@ public final class Obstacles {
         if (startsTooSoon(snapshot, candidate, notBefore)) {
             inTheWay.add(new Obstacle(Blocker.NOTICE, Set.of()));
         }
+        if (!snapshot.dailyLoad().roomFor(day, Long.bitCount(during))) {
+            inTheWay.add(new Obstacle(Blocker.DAY_FULL, Set.of()));
+        }
         return List.copyOf(inTheWay);
     }
 

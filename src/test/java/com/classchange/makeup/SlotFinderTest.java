@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.classchange.availability.AvailabilitySnapshot;
+import com.classchange.availability.DailyLoad;
 import com.classchange.availability.Feature;
 import com.classchange.availability.RoomSlots;
 import com.classchange.availability.SlotGrid;
@@ -29,6 +30,7 @@ class SlotFinderTest {
     private static final LocalTime OPENS = LocalTime.of(8, 0);
     private static final LocalTime CLOSES = LocalTime.of(20, 0);
     private static final Duration NINETY_MINUTES = Duration.ofMinutes(90);
+    private static final Duration SIX_HOURS = Duration.ofHours(6);
     private static final Instant LONG_AGO = ZonedDateTime.of(MONDAY.minusDays(7), OPENS, SOFIA)
             .toInstant();
 
@@ -327,6 +329,64 @@ class SlotFinderTest {
         return SlotGrid.between(from, to);
     }
 
+    @Test
+    void aDayAlreadyAtTheInstructorsCeilingOffersNothing() {
+        AvailabilitySnapshot full = aDay()
+                .ceilingOf(SIX_HOURS)
+                .alreadyTeaching(0, SIX_HOURS)
+                .build();
+
+        assertThat(SlotFinder.find(full, LONG_AGO)).isEmpty();
+        assertThat(SlotFinder.find(aDay().build(), LONG_AGO)).isNotEmpty();
+    }
+
+    @Test
+    void aDayWithExactlyEnoughRoomLeftStillOffersTheHour() {
+        AvailabilitySnapshot justEnough = aDay()
+                .ceilingOf(SIX_HOURS)
+                .alreadyTeaching(0, SIX_HOURS.minus(NINETY_MINUTES))
+                .build();
+        AvailabilitySnapshot aQuarterTooMuch = aDay()
+                .ceilingOf(SIX_HOURS)
+                .alreadyTeaching(0, SIX_HOURS.minus(NINETY_MINUTES).plusMinutes(15))
+                .build();
+
+        assertThat(SlotFinder.find(justEnough, LONG_AGO)).isNotEmpty();
+        assertThat(SlotFinder.find(aQuarterTooMuch, LONG_AGO)).isEmpty();
+    }
+
+    @Test
+    void onlyTheDayThatIsFullLosesItsHours() {
+        AvailabilitySnapshot week = aWeek()
+                .ceilingOf(SIX_HOURS)
+                .alreadyTeaching(1, SIX_HOURS)
+                .build();
+
+        assertThat(SlotFinder.find(week, LONG_AGO))
+                .extracting(Candidate::date)
+                .contains(MONDAY, MONDAY.plusDays(2))
+                .doesNotContain(MONDAY.plusDays(1));
+    }
+
+    @Test
+    void aFullDayCanBeIgnoredLikeAnyOtherBlocker() {
+        AvailabilitySnapshot full = aDay()
+                .ceilingOf(SIX_HOURS)
+                .alreadyTeaching(0, SIX_HOURS)
+                .build();
+
+        assertThat(SlotFinder.find(full, LONG_AGO, Set.of(Blocker.DAY_FULL))).isNotEmpty();
+    }
+
+    @Test
+    void aTimetableWithNoCeilingIsNeverLimitedByOne() {
+        AvailabilitySnapshot noCeiling = aDay()
+                .alreadyTeaching(0, Duration.ofHours(12))
+                .build();
+
+        assertThat(SlotFinder.find(noCeiling, LONG_AGO)).isNotEmpty();
+    }
+
     private static Fixture aDay() {
         return new Fixture(1);
     }
@@ -343,6 +403,8 @@ class SlotFinderTest {
         private final Map<Integer, Long> instructorBusy = new LinkedHashMap<>();
         private final Map<UUID, Long> groups = new LinkedHashMap<>();
         private final List<RoomSlots> rooms = new ArrayList<>();
+        private final Map<Integer, Duration> taughtOn = new LinkedHashMap<>();
+        private Duration ceiling;
         private boolean defaultRoom = true;
 
         private Fixture(int dayCount) {
@@ -365,6 +427,16 @@ class SlotFinderTest {
 
         Fixture instructorBusyOn(int day, LocalTime from, LocalTime to) {
             instructorBusy.merge(day, busyBetween(from, to), (a, b) -> a | b);
+            return this;
+        }
+
+        Fixture ceilingOf(Duration mostInADay) {
+            ceiling = mostInADay;
+            return this;
+        }
+
+        Fixture alreadyTeaching(int day, Duration taught) {
+            taughtOn.put(day, taught);
             return this;
         }
 
@@ -423,10 +495,17 @@ class SlotFinderTest {
             if (defaultRoom) {
                 room(40, 0L);
             }
+            int[] taught = new int[dayCount];
+            for (int day = 0; day < dayCount; day++) {
+                Duration held = taughtOn.getOrDefault(day, Duration.ZERO);
+                taught[day] = held.isZero() ? 0 : SlotGrid.slotsFor(held);
+            }
+            DailyLoad load = ceiling == null ? DailyLoad.noCeiling()
+                    : new DailyLoad(taught, SlotGrid.slotsFor(ceiling));
             return new AvailabilitySnapshot(zone, days, NINETY_MINUTES, 20, Set.of(),
                     UUID.randomUUID(), MONDAY.minusDays(7), LocalTime.of(10, 0),
                     instructorFree, open, boundaries, groupFree, sizes, Map.of(), Map.of(),
-                    Map.of(), TravelTimes.assuming(20), List.of(), rooms);
+                    Map.of(), TravelTimes.assuming(20), List.of(), rooms, load);
         }
     }
 }
