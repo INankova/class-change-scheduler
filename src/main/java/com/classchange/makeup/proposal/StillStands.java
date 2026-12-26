@@ -14,6 +14,7 @@ import com.classchange.makeup.Blocker;
 import com.classchange.makeup.Candidate;
 import com.classchange.makeup.Obstacle;
 import com.classchange.makeup.Obstacles;
+import com.classchange.makeup.Relaxation;
 import com.classchange.makeup.Sitting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,8 +42,10 @@ public class StillStands {
                 .orElseThrow(() -> new UnknownCandidateException(proposal.getId(), candidateId));
 
         Candidate only = onlyHalfOf(chosen);
-        AvailabilitySnapshot asItStandsNow = snapshots.forSession(sessionId, windowAround(only));
-        List<Obstacle> inTheWay = whatStandsInTheWayOf(only, asItStandsNow, asked);
+        AvailabilitySnapshot asItStandsNow = snapshots.forSession(sessionId,
+                windowAround(only, proposal.relaxations()));
+        List<Obstacle> inTheWay = whatStandsInTheWayOf(only, asItStandsNow, asked,
+                proposal.chosenByHand());
         if (!inTheWay.isEmpty()) {
             throw new StaleProposalException(announcementId, candidateId, inTheWay);
         }
@@ -52,7 +55,7 @@ public class StillStands {
 
     private static List<Obstacle> whatStandsInTheWayOf(Candidate only,
                                                        AvailabilitySnapshot asItStandsNow,
-                                                       Instant asked) {
+                                                       Instant asked, boolean chosenByHand) {
         if (!asItStandsNow.days().contains(only.date())) {
             return List.of(new Obstacle(Blocker.PERIOD_BOUNDARY, Set.of()));
         }
@@ -60,7 +63,14 @@ public class StillStands {
                 .noneMatch(room -> room.roomId().equals(only.roomId()))) {
             return List.of(new Obstacle(Blocker.ROOM, Set.of(only.roomId())));
         }
-        return Obstacles.inTheWayOf(asItStandsNow, only, asked);
+        List<Obstacle> inTheWay = Obstacles.inTheWayOf(asItStandsNow, only, asked);
+        return chosenByHand
+                ? inTheWay.stream().filter(StillStands::theDatabaseWouldRefuseIt).toList()
+                : inTheWay;
+    }
+
+    private static boolean theDatabaseWouldRefuseIt(Obstacle obstacle) {
+        return obstacle.kind() == Blocker.ROOM || obstacle.kind() == Blocker.INSTRUCTOR;
     }
 
     private static Candidate onlyHalfOf(StoredCandidate chosen) {
@@ -70,8 +80,12 @@ public class StillStands {
         };
     }
 
-    private static SearchTerms windowAround(Candidate only) {
+    private static SearchTerms windowAround(Candidate only, Set<Relaxation> asItWasFound) {
         LocalDate day = only.date();
-        return SearchTerms.asTimetabled(day, day, 1);
+        return new SearchTerms(day, day, 1,
+                asItWasFound.contains(Relaxation.LATER_TEACHING_HOURS),
+                asItWasFound.contains(Relaxation.TWO_HALF_SESSIONS),
+                asItWasFound.contains(Relaxation.CAPACITY_FOR_THOSE_WHO_CAN_COME),
+                asItWasFound.contains(Relaxation.ONLY_REQUIRED_FEATURES));
     }
 }
