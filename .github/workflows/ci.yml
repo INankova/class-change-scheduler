@@ -16,7 +16,6 @@ jobs:
     env:
       # UTC+14 — the furthest zone from UTC. Any hidden assumption that the
       # system zone is the campus zone shows up here instead of in production.
-      # See HANDBOOK.md S0.4 and docs/design.md §8.1.
       TZ: Pacific/Kiritimati
 
     steps:

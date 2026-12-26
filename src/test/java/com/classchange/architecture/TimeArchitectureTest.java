@@ -35,11 +35,10 @@ class TimeArchitectureTest {
                 .resideInAPackage("com.classchange.makeup.policy..")
                 .orShould().dependOnClassesThat()
                 .resideInAPackage("com.classchange.makeup.proposal..")
-                .because("design.md 3 makes the algorithm a pure function of the snapshot, "
-                        + "which is what lets a ranking be reproduced and explained; the only "
-                        + "packages that may read a database are makeup.policy and "
-                        + "makeup.proposal, and nothing in the scoring package may reach "
-                        + "into either");
+                .because("the algorithm is a pure function of the snapshot, which is what "
+                        + "lets a ranking be reproduced and explained; the only packages that "
+                        + "may read a database are makeup.policy and makeup.proposal, and "
+                        + "nothing that finds or scores a candidate may reach into either");
 
         rule.allowEmptyShould(true).check(PRODUCTION_CODE);
     }
