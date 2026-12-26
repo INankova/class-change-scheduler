@@ -27,7 +27,7 @@ export default function NoticeRow({ notice }: { readonly notice: InboxCard }) {
         <span className="flex w-full items-baseline justify-between gap-2">
           <span className="font-semibold">{notice.courseCode}</span>
           {notice.readAt === null && (
-            <span className="rounded-full bg-sky-600 px-2 py-0.5 text-xs text-white">New</span>
+            <span className="rounded-full bg-sky-700 px-2 py-0.5 text-xs text-white">New</span>
           )}
         </span>
         <span className="text-sm font-medium text-slate-800">{notice.said}</span>

@@ -5,6 +5,7 @@ import {
 } from "../api/schedule";
 import { mondayOf, shortDate, spokenDate, weekAfter } from "../api/week";
 import type { StudentHour } from "../api/contract";
+import WhenItFails from "./WhenItFails";
 
 function Hour({ hour }: { readonly hour: StudentHour }) {
   const movedTo = whereItMovedTo(hour);
@@ -97,9 +98,10 @@ export default function StudentWeek() {
 
       {week.isPending && <p className="mt-6 text-sm text-slate-600">Reading your timetable…</p>}
       {week.isError && (
-        <p role="alert" className="mt-6 text-sm text-rose-700">
-          Your timetable could not be read. {week.error.message}
-        </p>
+        <WhenItFails
+          said={`Your timetable could not be read. ${week.error.message}`}
+          onTryAgain={() => { void week.refetch(); }}
+        />
       )}
 
       {week.data !== undefined && (

@@ -5,6 +5,7 @@ import {
   SLOTS_A_DAY, hoursDown, mondayOf, shortDate, spokenDate, useWeek, weekAfter,
 } from "../api/week";
 import WeekHour from "./WeekHour";
+import WhenItFails from "./WhenItFails";
 
 export default function InstructorWeek() {
   const { who } = useAccess();
@@ -47,9 +48,10 @@ export default function InstructorWeek() {
 
       {week.isPending && <p className="mt-6 text-sm text-slate-600">Reading your schedule…</p>}
       {week.isError && (
-        <p role="alert" className="mt-6 text-sm text-rose-700">
-          Your schedule could not be read. {week.error.message}
-        </p>
+        <WhenItFails
+          said={`Your schedule could not be read. ${week.error.message}`}
+          onTryAgain={() => { void week.refetch(); }}
+        />
       )}
 
       {week.data !== undefined && (

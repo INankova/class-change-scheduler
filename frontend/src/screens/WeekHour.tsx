@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import type { Heard, WeekSession } from "../api/contract";
-import { isStruckThrough, slotOf, slotsLong, spokenSession } from "../api/week";
+import { isStruckThrough, slotOf, slotsLong, spokenDate, spokenSession } from "../api/week";
 
 const BADGE: Record<Heard, string> = {
   NOT_SENT: "bg-slate-200 text-slate-700",
@@ -19,12 +19,16 @@ export default function WeekHour({ session, column, open, onOpen, onClose }: {
   onClose: () => void;
 }) {
   const popover = useRef<HTMLDivElement>(null);
+  const hour = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
-    if (!open) {
-      return;
+    if (open) {
+      popover.current?.querySelector("a")?.focus();
+    } else if (wasOpen.current) {
+      hour.current?.focus();
     }
-    popover.current?.querySelector("a")?.focus();
+    wasOpen.current = open;
   }, [open]);
 
   const struck = isStruckThrough(session);
@@ -45,6 +49,7 @@ export default function WeekHour({ session, column, open, onOpen, onClose }: {
       }}
     >
       <button
+        ref={hour}
         type="button"
         aria-expanded={open}
         aria-label={spokenSession(session)}
@@ -77,7 +82,7 @@ export default function WeekHour({ session, column, open, onOpen, onClose }: {
         <div
           ref={popover}
           role="dialog"
-          aria-label={`${session.courseCode} on ${session.localDate}`}
+          aria-label={`${session.courseCode} on ${spokenDate(session.localDate)}`}
           className="absolute left-0 top-full z-10 mt-1 w-56 rounded-lg border border-slate-300
             bg-white p-3 text-sm shadow-lg"
         >

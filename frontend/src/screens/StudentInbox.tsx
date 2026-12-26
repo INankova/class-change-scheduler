@@ -5,6 +5,7 @@ import {
 } from "../api/inbox";
 import { useWhoIsAsking } from "../access/access";
 import NoticeRow from "./NoticeRow";
+import WhenItFails from "./WhenItFails";
 
 export default function StudentInbox() {
   const who = useWhoIsAsking();
@@ -22,7 +23,7 @@ export default function StudentInbox() {
 
       {badge !== null && (
         <p className="mt-1">
-          <span className="rounded-full bg-sky-600 px-2 py-0.5 text-xs font-medium text-white">
+          <span className="rounded-full bg-sky-700 px-2 py-0.5 text-xs font-medium text-white">
             {badge}
           </span>
         </p>
@@ -36,9 +37,10 @@ export default function StudentInbox() {
 
       {inbox.isPending && <p className="mt-6 text-sm text-slate-600">Reading your inbox…</p>}
       {inbox.isError && (
-        <p role="alert" className="mt-6 text-sm text-rose-700">
-          Your inbox could not be read. {inbox.error.message}
-        </p>
+        <WhenItFails
+          said={`Your inbox could not be read. ${inbox.error.message}`}
+          onTryAgain={() => { void inbox.refetch(); }}
+        />
       )}
       {inbox.data !== undefined && days.length === 0 && (
         <p className="mt-6 text-sm text-slate-600">{NOTHING_HAS_CHANGED}</p>

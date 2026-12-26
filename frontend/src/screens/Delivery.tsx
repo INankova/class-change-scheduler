@@ -4,6 +4,7 @@ import {
   howFarItGot, stillWaiting, useDelivery, useRemind, whatTheReminderButtonSays, whyItWasRefused,
 } from "../api/delivery";
 import type { Heard } from "../api/contract";
+import WhenItFails from "./WhenItFails";
 
 const HEADLINE: Record<Heard, string> = {
   NOT_SENT: "bg-slate-100 text-slate-800",
@@ -35,9 +36,10 @@ export default function Delivery() {
 
       {report.isPending && <p className="mt-6 text-sm text-slate-600">Reading the notices…</p>}
       {report.isError && (
-        <p role="alert" className="mt-6 text-sm text-rose-700">
-          The notices could not be read. {report.error.message}
-        </p>
+        <WhenItFails
+          said={`The notices could not be read. ${report.error.message}`}
+          onTryAgain={() => { void report.refetch(); }}
+        />
       )}
 
       {report.data !== undefined && (

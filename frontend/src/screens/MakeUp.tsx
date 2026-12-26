@@ -10,8 +10,8 @@ import {
 } from "../api/feasibility";
 import type { Pick } from "../api/feasibility";
 import {
-  asAFraction, theRestOfTheRanking, theWholeBreakdown, useSuggestions, whatBlockedIt,
-  whatWasTried, whenTheSlotRuns,
+  asAFraction, howManyCanCome, spokenSlot, theRestOfTheRanking, theWholeBreakdown, useSuggestions,
+  whatBlockedIt, whatWasTried, whenTheSlotRuns,
 } from "../api/suggestions";
 import { weekSpoken } from "../api/schedule";
 import { mondayOf, weekAfter } from "../api/week";
@@ -21,6 +21,7 @@ import NothingFits from "./NothingFits";
 import SlotCard from "./SlotCard";
 import UndoToast from "./UndoToast";
 import WeekOverlay from "./WeekOverlay";
+import WhenItFails from "./WhenItFails";
 
 export default function MakeUp() {
   const { announcementId = "" } = useParams();
@@ -180,7 +181,10 @@ export default function MakeUp() {
 
       {suggestions.isPending && <p className="text-sm text-slate-600">Looking…</p>}
       {suggestions.isError && (
-        <p role="alert" className="text-sm text-rose-700">Could not ask the server.</p>
+        <WhenItFails
+          said="Could not ask the server for the slots."
+          onTryAgain={() => { void suggestions.refetch(); }}
+        />
       )}
 
       {taken !== null && (
@@ -369,7 +373,12 @@ export default function MakeUp() {
                           <ul className="mt-1 flex flex-col gap-1 text-slate-600">
                             {theRestOfTheRanking(suggestions.data).map((row) => (
                               <li key={row.candidateId} className="tabular-nums">
-                                {whenTheSlotRuns(row)} · {asAFraction(row)}
+                                <span aria-hidden="true">
+                                  {whenTheSlotRuns(row)} · {asAFraction(row)}
+                                </span>
+                                <span className="sr-only">
+                                  {spokenSlot(row)} {howManyCanCome(row)}
+                                </span>
                               </li>
                             ))}
                           </ul>

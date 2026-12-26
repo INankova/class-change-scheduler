@@ -47,7 +47,8 @@ export default function WeekOverlay({ answer, showing, onToggle, ghost, picking,
            style={{ gridTemplateColumns: `3.5rem repeat(${String(answer.days.length)}, 1fr)` }}>
         <div />
         {answer.days.map((day) => (
-          <p key={day} className="pb-1 text-center text-xs text-slate-600">{shortDate(day)}</p>
+          <p key={day} aria-hidden="true"
+             className="pb-1 text-center text-xs text-slate-600">{shortDate(day)}</p>
         ))}
 
         <div className="relative h-64">
@@ -63,11 +64,12 @@ export default function WeekOverlay({ answer, showing, onToggle, ghost, picking,
         </div>
 
         {answer.days.map((day) => (
-          <div key={day} aria-label={spokenDate(day)}
+          <div key={day} role="group" aria-label={spokenDate(day)}
                className="relative h-64 border border-slate-200 bg-white">
             {closedOn(answer.teachingHours, day, envelope).map((span) => (
               <div
                 key={`closed-${span.startsAt}`}
+                role="img"
                 aria-label={`outside teaching hours ${span.startsAt}–${span.endsAt}`}
                 className="absolute inset-x-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_3px,rgb(203,213,225)_3px,rgb(203,213,225)_4px)]"
                 style={placeOf(span, envelope)}
@@ -77,6 +79,7 @@ export default function WeekOverlay({ answer, showing, onToggle, ghost, picking,
             {shown.map((calendar, depth) => spansOn(calendar.busy, day).map((span) => (
               <div
                 key={`${calendar.id}-${span.startsAt}`}
+                role="img"
                 aria-label={spokenBusy(calendar, span)}
                 title={spokenBusy(calendar, span)}
                 className={`absolute rounded-sm border border-slate-700 text-[0.6rem]
@@ -88,9 +91,7 @@ export default function WeekOverlay({ answer, showing, onToggle, ghost, picking,
                   left: `${String(depth * 14 + 2)}%`,
                   width: "12%",
                 }}
-              >
-                <span className="sr-only">{spokenBusy(calendar, span)}</span>
-              </div>
+              />
             )))}
 
             {picking && everyHalfHour(envelope).map((startsAt) => (
@@ -110,6 +111,7 @@ export default function WeekOverlay({ answer, showing, onToggle, ghost, picking,
             {ghost.filter((half) => half.date === day).map((half) => (
               <div
                 key={`ghost-${half.startsAt}`}
+                role="img"
                 aria-label={spokenGhost(half)}
                 className="pointer-events-none absolute inset-x-0 z-20 flex items-center
                   justify-center rounded border-2 border-dashed border-slate-900 bg-white/80
