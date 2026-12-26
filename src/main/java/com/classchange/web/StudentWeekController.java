@@ -11,7 +11,6 @@ import com.classchange.identity.GroupMembershipRepository;
 import com.classchange.scheduling.ClassSessionRepository;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,14 +33,14 @@ class StudentWeekController {
     }
 
     @GetMapping("/week")
-    StudentWeekResponse week(@RequestHeader("X-Student-Id") UUID studentId,
+    StudentWeekResponse week(Caller.Student who,
                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                              LocalDate from) {
         LocalDate to = from.plusDays(DAYS_IN_A_WEEK - 1L);
-        List<UUID> groupIds = memberships.findGroupIdsOf(studentId, from, to);
+        List<UUID> groupIds = memberships.findGroupIdsOf(who.id(), from, to);
         Map<LocalDate, List<StudentHour>> byDate = groupIds.isEmpty()
                 ? Map.of()
-                : view.of(studentId, sessions.findWeekOfGroups(groupIds, from, to)).stream()
+                : view.of(who.id(), sessions.findWeekOfGroups(groupIds, from, to)).stream()
                         .collect(Collectors.groupingBy(StudentHour::localDate));
 
         List<StudentDay> days = new ArrayList<>(DAYS_IN_A_WEEK);

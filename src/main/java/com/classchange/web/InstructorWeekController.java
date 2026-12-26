@@ -13,7 +13,6 @@ import com.classchange.announcement.ChangeAnnouncementRepository;
 import com.classchange.scheduling.ClassSessionRepository;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,9 +35,9 @@ class InstructorWeekController {
     }
 
     @GetMapping("/awaiting-makeup")
-    List<WeekSession> awaitingMakeup(@RequestHeader("X-Instructor-Id") UUID instructorId) {
+    List<WeekSession> awaitingMakeup(Caller.Instructor who) {
         List<UUID> cancelled = announcements
-                .findByActorInstructorIdAndStatusOrderByCreatedAt(instructorId,
+                .findByActorInstructorIdAndStatusOrderByCreatedAt(who.id(),
                         AnnouncementStatus.AWAITING_MAKEUP)
                 .stream()
                 .map(ChangeAnnouncement::getSessionId)
@@ -47,11 +46,11 @@ class InstructorWeekController {
     }
 
     @GetMapping("/week")
-    WeekResponse week(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    WeekResponse week(Caller.Instructor who,
                       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from) {
         LocalDate to = from.plusDays(DAYS_IN_A_WEEK - 1L);
         Map<LocalDate, List<WeekSession>> byDate = view
-                .of(sessions.findWeekOf(instructorId, from, to)).stream()
+                .of(sessions.findWeekOf(who.id(), from, to)).stream()
                 .collect(Collectors.groupingBy(WeekSession::localDate));
 
         List<WeekDay> days = new ArrayList<>(DAYS_IN_A_WEEK);

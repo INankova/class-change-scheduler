@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -45,10 +44,10 @@ class AnnouncementController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    AnnouncementResponse announce(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    AnnouncementResponse announce(Caller.Instructor who,
                                   @RequestBody AnnounceChangeRequest body) {
         ChangeAnnouncement announcement = announcements.announce(new AnnounceChange(body.type(),
-                body.sessionId(), instructorId, body.reason(), body.message(),
+                body.sessionId(), who.id(), body.reason(), body.message(),
                 body.requestMakeup(), body.overrideShortNotice(), body.coverInstructorId(),
                 body.newStartsAt(), body.newRoomId(), body.originSessionId()));
         return new AnnouncementResponse(announcement.getId(), announcement.getType(),
@@ -59,22 +58,22 @@ class AnnouncementController {
 
     @PostMapping("/{announcementId}/withdraw")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void withdraw(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    void withdraw(Caller.Instructor who,
                   @PathVariable UUID announcementId) {
-        announcements.withdraw(announcementId, instructorId);
+        announcements.withdraw(announcementId, who.id());
     }
 
     @PostMapping("/{announcementId}/reminders")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void remind(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    void remind(Caller.Instructor who,
                 @PathVariable UUID announcementId) {
-        announcements.remind(announcementId, instructorId);
+        announcements.remind(announcementId, who.id());
     }
 
     @GetMapping("/{announcementId}/delivery")
-    DeliveryResponse delivery(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    DeliveryResponse delivery(Caller.Instructor who,
                               @PathVariable UUID announcementId) {
-        ChangeAnnouncement announcement = announcements.mine(announcementId, instructorId);
+        ChangeAnnouncement announcement = announcements.mine(announcementId, who.id());
         DeliveryReport report = delivery.of(announcement.getId());
         return view.of(announcement, report);
     }

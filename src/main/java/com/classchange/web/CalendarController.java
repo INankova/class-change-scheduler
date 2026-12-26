@@ -14,7 +14,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -35,7 +34,7 @@ class CalendarController {
     }
 
     @GetMapping
-    CalendarsResponse calendars(@RequestHeader("X-Instructor-Id") UUID instructorId,
+    CalendarsResponse calendars(Caller.Instructor who,
                                 @PathVariable UUID announcementId,
                                 @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                                 LocalDate from,
@@ -49,8 +48,8 @@ class CalendarController {
             throw new IllegalArgumentException("an overlay covers at most " + AT_MOST_DAYS
                     + " days, not " + (ChronoUnit.DAYS.between(from, to) + 1));
         }
-        ChangeAnnouncement mine = announcements.mine(announcementId, instructorId);
-        return view.of(mine.getSessionId(), instructorId, from, to);
+        ChangeAnnouncement mine = announcements.mine(announcementId, who.id());
+        return view.of(mine.getSessionId(), who.id(), from, to);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
