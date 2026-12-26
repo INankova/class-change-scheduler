@@ -72,12 +72,13 @@ class NotificationWriter {
         Map<UUID, String> addresses = addressesOf(announced.studentIds(), receipts);
         Map<String, String> dead = deadAmong(addresses.values());
 
-        for (Notification notice : notices.saveAllAndFlush(written)) {
+        List<Notification> saved = notices.saveAllAndFlush(written);
+        for (Notification notice : saved) {
             deliveries.save(NotificationDelivery.inAppAlreadyThere(notice.getId(), now));
             deliveries.save(emailFor(notice, addresses, dead, announced, now));
-            tellTheirPhone(notice);
         }
         deliveries.flush();
+        tellTheirPhones(saved);
     }
 
     private NotificationDelivery emailFor(Notification notice, Map<UUID, String> addresses,
@@ -144,12 +145,13 @@ class NotificationWriter {
 
         Map<UUID, String> addresses = addressesOf(newcomers, Set.of());
         Map<String, String> dead = deadAmong(addresses.values());
-        for (Notification notice : notices.saveAllAndFlush(written)) {
+        List<Notification> saved = notices.saveAllAndFlush(written);
+        for (Notification notice : saved) {
             deliveries.save(NotificationDelivery.inAppAlreadyThere(notice.getId(), now));
             deliveries.save(emailFor(notice, addresses, dead, announced, now));
-            tellTheirPhone(notice);
         }
         deliveries.flush();
+        tellTheirPhones(saved);
     }
 
     private void nudge(List<Notification> unread, ChangeAnnounced announced, Instant now) {
@@ -165,7 +167,7 @@ class NotificationWriter {
                 .toList();
         again.forEach(delivery -> delivery.remindAgain(dueAt));
         deliveries.saveAllAndFlush(again);
-        unread.forEach(this::tellTheirPhone);
+        tellTheirPhones(unread);
     }
 
     private static boolean worthSendingAgain(NotificationDelivery delivery) {
@@ -193,13 +195,14 @@ class NotificationWriter {
                 DeliveryStatus.PENDING);
         waiting.forEach(NotificationDelivery::suppress);
         deliveries.saveAllAndFlush(waiting);
-        taken.forEach(this::tellTheirPhone);
+        tellTheirPhones(taken);
     }
 
-    private void tellTheirPhone(Notification notice) {
-        if (notice.getRecipientStudentId() != null) {
-            live.tell(notice.getRecipientStudentId(), notice.getId());
-        }
+    private void tellTheirPhones(List<Notification> written) {
+        live.tellAll(written.stream()
+                .filter(notice -> notice.getRecipientStudentId() != null)
+                .map(notice -> new LiveNotice(notice.getRecipientStudentId(), notice.getId()))
+                .toList());
     }
 
     private static Set<UUID> receiptsFor(ChangeAnnounced announced) {
