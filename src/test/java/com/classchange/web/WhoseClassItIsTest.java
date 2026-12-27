@@ -33,7 +33,6 @@ import com.classchange.scheduling.TermRepository;
 import com.classchange.support.AbstractIntegrationTest;
 import com.classchange.support.TheWebApp;
 import com.jayway.jsonpath.JsonPath;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,12 +92,8 @@ class WhoseClassItIsTest extends AbstractIntegrationTest {
     private MockMvc mvc;
 
     @BeforeEach
-    void mockMvc() {
-        mvc = TheWebApp.signedInAsTheRequestSays(context);
-    }
-
-    @AfterEach
     void emptyTheSchema() {
+        mvc = TheWebApp.signedInAsTheRequestSays(context);
         jdbc.execute("""
                 TRUNCATE suppressed_address, notification_delivery, notification,
                          announcement_journal, change_announcement, class_session,
