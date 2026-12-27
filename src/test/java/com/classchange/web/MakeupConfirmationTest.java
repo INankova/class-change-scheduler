@@ -1,5 +1,6 @@
 package com.classchange.web;
 
+import com.classchange.support.TheWebApp;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -75,7 +76,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -155,7 +155,7 @@ class MakeupConfirmationTest extends AbstractIntegrationTest {
     @BeforeEach
     @AfterEach
     void emptyTheSchema() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = TheWebApp.signedInAsTheRequestSays(context);
         jdbc.execute("""
                 TRUNCATE proposal_candidate_score, proposal_candidate,
                          makeup_proposal_relaxation, makeup_proposal,

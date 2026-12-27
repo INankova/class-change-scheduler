@@ -1,15 +1,18 @@
 package com.classchange.web;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import io.swagger.v3.oas.models.Operation;
-import io.swagger.v3.oas.models.media.StringSchema;
-import io.swagger.v3.oas.models.parameters.Parameter;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.core.MethodParameter;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -26,8 +29,14 @@ class WhoIsAsking
     static final String INSTRUCTOR_HEADER = "X-Instructor-Id";
     static final String STUDENT_HEADER = "X-Student-Id";
     static final String WATCHER_PARAM = "studentId";
+    static final String ROLE_CLAIM = "role";
+    static final String INSTRUCTOR = "instructor";
+    static final String STUDENT = "student";
 
-    WhoIsAsking() {
+    private final boolean headersSayWhoIsAsking;
+
+    WhoIsAsking(Environment environment) {
+        this.headersSayWhoIsAsking = environment.acceptsProfiles(Profiles.of("dev"));
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(
                 Caller.class, Caller.Instructor.class, Caller.Student.class, Caller.Watcher.class);
     }
@@ -47,6 +56,48 @@ class WhoIsAsking
                                   NativeWebRequest request, WebDataBinderFactory binders)
             throws ServletRequestBindingException {
         Class<?> asked = parameter.getParameterType();
+        return headersSayWhoIsAsking ? whatTheRequestClaims(asked, request) : whoTheTokenIs(asked);
+    }
+
+    private static Caller whoTheTokenIs(Class<?> asked) {
+        Jwt token = theTokenInHand();
+        UUID id = identifierIn(token);
+        if (asked == Caller.Instructor.class) {
+            return new Caller.Instructor(withRole(INSTRUCTOR, token, id));
+        }
+        if (asked == Caller.Student.class) {
+            return new Caller.Student(withRole(STUDENT, token, id));
+        }
+        return new Caller.Watcher(withRole(STUDENT, token, id));
+    }
+
+    private static Jwt theTokenInHand() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof Jwt token)) {
+            throw CallerRefusedException.theTokenNamesNobodyThisSystemKnows("nobody");
+        }
+        return token;
+    }
+
+    private static UUID identifierIn(Jwt token) {
+        try {
+            return UUID.fromString(token.getSubject());
+        } catch (IllegalArgumentException | NullPointerException notOneOfOurs) {
+            throw CallerRefusedException.theTokenNamesNobodyThisSystemKnows(
+                    String.valueOf(token.getSubject()));
+        }
+    }
+
+    private static UUID withRole(String asked, Jwt token, UUID id) {
+        String carried = token.getClaimAsString(ROLE_CLAIM);
+        if (!asked.equalsIgnoreCase(carried)) {
+            throw CallerRefusedException.thisIsNotTheRoleTheTokenCarries(asked, carried);
+        }
+        return id;
+    }
+
+    private static Caller whatTheRequestClaims(Class<?> asked, NativeWebRequest request)
+            throws ServletRequestBindingException {
         if (asked == Caller.Instructor.class) {
             return new Caller.Instructor(read(request.getHeader(INSTRUCTOR_HEADER),
                     INSTRUCTOR_HEADER));
@@ -60,27 +111,13 @@ class WhoIsAsking
     @Override
     public Operation customize(Operation operation, HandlerMethod handler) {
         for (MethodParameter parameter : handler.getMethodParameters()) {
-            howItArrives(parameter.getParameterType()).ifPresent(operation::addParametersItem);
+            if (Caller.class.isAssignableFrom(parameter.getParameterType())) {
+                operation.addSecurityItem(
+                        new SecurityRequirement().addList(TheDoor.BEARER_TOKEN));
+                return operation;
+            }
         }
         return operation;
-    }
-
-    private static Optional<Parameter> howItArrives(Class<?> asked) {
-        if (asked == Caller.Instructor.class) {
-            return Optional.of(says(INSTRUCTOR_HEADER, "header"));
-        }
-        if (asked == Caller.Student.class) {
-            return Optional.of(says(STUDENT_HEADER, "header"));
-        }
-        if (asked == Caller.Watcher.class) {
-            return Optional.of(says(WATCHER_PARAM, "query"));
-        }
-        return Optional.empty();
-    }
-
-    private static Parameter says(String name, String where) {
-        return new Parameter().name(name).in(where).required(true)
-                .schema(new StringSchema().format("uuid"));
     }
 
     private static UUID read(String value, String named) throws ServletRequestBindingException {

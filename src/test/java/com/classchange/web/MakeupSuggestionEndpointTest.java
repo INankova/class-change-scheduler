@@ -1,5 +1,6 @@
 package com.classchange.web;
 
+import com.classchange.support.TheWebApp;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -49,7 +50,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,7 +123,7 @@ class MakeupSuggestionEndpointTest extends AbstractIntegrationTest {
     @BeforeEach
     @AfterEach
     void emptyTheSchema() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = TheWebApp.signedInAsTheRequestSays(context);
         jdbc.execute("""
                 TRUNCATE suppressed_address, notification_delivery, notification,
                          announcement_journal, change_announcement, class_session, class_series_group,

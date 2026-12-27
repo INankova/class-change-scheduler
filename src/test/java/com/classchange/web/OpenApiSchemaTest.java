@@ -1,5 +1,6 @@
 package com.classchange.web;
 
+import com.classchange.support.TheWebApp;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -10,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +28,7 @@ class OpenApiSchemaTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void mockMvc() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = TheWebApp.signedInAsTheRequestSays(context);
     }
 
     @Test

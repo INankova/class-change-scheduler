@@ -1,5 +1,6 @@
 package com.classchange.web;
 
+import com.classchange.support.TheWebApp;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -57,7 +58,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -171,7 +171,7 @@ class LatencyBudgetTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void aTermThatLooksLikeATerm() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = TheWebApp.signedInAsTheRequestSays(context);
         aTermWith(GROUPS);
     }
 
@@ -195,7 +195,8 @@ class LatencyBudgetTest extends AbstractIntegrationTest {
     @Test
     void theAffectedCountStaysInsideItsBudget() {
         Duration measured = theMedianOf(AFFECTED, () -> walk(get(
-                "/api/sessions/" + theSession + "/affected-students")));
+                "/api/sessions/" + theSession + "/affected-students")
+                .header("X-Instructor-Id", instructor)));
 
         assertThat(measured).isLessThan(AFFECTED.ceiling());
     }
@@ -251,7 +252,8 @@ class LatencyBudgetTest extends AbstractIntegrationTest {
     @Test
     void noPathRunsMoreQueriesThanItsCeiling() {
         countingTheQueriesOf(AFFECTED, () -> walk(get(
-                "/api/sessions/" + theSession + "/affected-students")));
+                "/api/sessions/" + theSession + "/affected-students")
+                .header("X-Instructor-Id", instructor)));
         countingTheQueriesOf(COLD, () -> walk(get(suggestions())
                 .header("X-Instructor-Id", instructor)));
         aMomentLater();

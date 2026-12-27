@@ -1,5 +1,6 @@
 package com.classchange.web;
 
+import com.classchange.support.TheWebApp;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -36,7 +37,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.hamcrest.Matchers.containsString;
@@ -90,7 +90,7 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
     @BeforeEach
     @AfterEach
     void emptyTheSchema() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = TheWebApp.signedInAsTheRequestSays(context);
         jdbc.execute("""
                 TRUNCATE class_session, class_series_group, class_series_feature, class_series,
                          course, room_booking, room_feature, room, building_travel, building,
@@ -103,7 +103,8 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
     void theCounterReportsEveryGroupAndADistinctTotal() throws Exception {
         UUID session = aSessionWithTwoGroupsAndThreeStudents();
 
-        mvc.perform(get("/api/sessions/{id}/affected-students", session))
+        mvc.perform(get("/api/sessions/{id}/affected-students", session)
+                        .header("X-Instructor-Id", UUID.randomUUID()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sessionId").value(session.toString()))
                 .andExpect(jsonPath("$.on").value("2026-04-14"))
@@ -119,7 +120,8 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
     void theCounterNeverShipsStudentEmails() throws Exception {
         UUID session = aSessionWithTwoGroupsAndThreeStudents();
 
-        mvc.perform(get("/api/sessions/{id}/affected-students", session))
+        mvc.perform(get("/api/sessions/{id}/affected-students", session)
+                        .header("X-Instructor-Id", UUID.randomUUID()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("@example.edu"))))
                 .andExpect(jsonPath("$.students").doesNotExist());
@@ -127,7 +129,8 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
 
     @Test
     void anUnknownSessionAnswersNotFound() throws Exception {
-        mvc.perform(get("/api/sessions/{id}/affected-students", UUID.randomUUID()))
+        mvc.perform(get("/api/sessions/{id}/affected-students", UUID.randomUUID())
+                        .header("X-Instructor-Id", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
     }
 
