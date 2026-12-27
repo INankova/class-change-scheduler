@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springdoc.core.utils.SpringDocUtils;
@@ -28,15 +30,17 @@ class WhoIsAsking
 
     static final String INSTRUCTOR_HEADER = "X-Instructor-Id";
     static final String STUDENT_HEADER = "X-Student-Id";
-    static final String WATCHER_PARAM = "studentId";
+    static final String TICKET_PARAM = "ticket";
     static final String ROLE_CLAIM = "role";
     static final String INSTRUCTOR = "instructor";
     static final String STUDENT = "student";
 
     private final boolean headersSayWhoIsAsking;
+    private final StreamTickets tickets;
 
-    WhoIsAsking(Environment environment) {
+    WhoIsAsking(Environment environment, StreamTickets tickets) {
         this.headersSayWhoIsAsking = environment.acceptsProfiles(Profiles.of("dev"));
+        this.tickets = tickets;
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(
                 Caller.class, Caller.Instructor.class, Caller.Student.class, Caller.Watcher.class);
     }
@@ -56,6 +60,10 @@ class WhoIsAsking
                                   NativeWebRequest request, WebDataBinderFactory binders)
             throws ServletRequestBindingException {
         Class<?> asked = parameter.getParameterType();
+        if (asked == Caller.Watcher.class) {
+            return new Caller.Watcher(tickets.whoeverHolds(
+                    request.getParameter(TICKET_PARAM)));
+        }
         return headersSayWhoIsAsking ? whatTheRequestClaims(asked, request) : whoTheTokenIs(asked);
     }
 
@@ -65,10 +73,7 @@ class WhoIsAsking
         if (asked == Caller.Instructor.class) {
             return new Caller.Instructor(withRole(INSTRUCTOR, token, id));
         }
-        if (asked == Caller.Student.class) {
-            return new Caller.Student(withRole(STUDENT, token, id));
-        }
-        return new Caller.Watcher(withRole(STUDENT, token, id));
+        return new Caller.Student(withRole(STUDENT, token, id));
     }
 
     private static Jwt theTokenInHand() {
@@ -102,15 +107,22 @@ class WhoIsAsking
             return new Caller.Instructor(read(request.getHeader(INSTRUCTOR_HEADER),
                     INSTRUCTOR_HEADER));
         }
-        if (asked == Caller.Student.class) {
-            return new Caller.Student(read(request.getHeader(STUDENT_HEADER), STUDENT_HEADER));
-        }
-        return new Caller.Watcher(read(request.getParameter(WATCHER_PARAM), WATCHER_PARAM));
+        return new Caller.Student(read(request.getHeader(STUDENT_HEADER), STUDENT_HEADER));
     }
 
     @Override
     public Operation customize(Operation operation, HandlerMethod handler) {
         for (MethodParameter parameter : handler.getMethodParameters()) {
+            if (parameter.getParameterType() == Caller.Watcher.class) {
+                return operation.addParametersItem(new Parameter()
+                        .name(TICKET_PARAM)
+                        .in("query")
+                        .required(true)
+                        .description("a ticket from /api/notifications/stream-ticket, good once"
+                                + " and only for the next "
+                                + StreamTickets.GOOD_FOR.toSeconds() + " seconds")
+                        .schema(new StringSchema()));
+            }
             if (Caller.class.isAssignableFrom(parameter.getParameterType())) {
                 operation.addSecurityItem(
                         new SecurityRequirement().addList(TheDoor.BEARER_TOKEN));

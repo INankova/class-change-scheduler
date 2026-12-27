@@ -20,4 +20,10 @@ class CallerRefusals {
     Refusal notTheirClass(NotTheirClassException e) {
         return new Refusal(e.getMessage());
     }
+
+    @ExceptionHandler(NoTicketForThisStreamException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    Refusal noTicket(NoTicketForThisStreamException e) {
+        return new Refusal(e.getMessage());
+    }
 }

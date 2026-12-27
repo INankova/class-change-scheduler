@@ -38,19 +38,34 @@ export function useNoticesArriving(): HowNoticesArrive {
       setArriving("polling");
       return;
     }
-    const stream = streamOf(who, "/api/notifications/stream");
-    stream.onopen = () => {
-      void cache.invalidateQueries({ queryKey: ["inbox"] });
-    };
-    stream.onmessage = () => {
-      void cache.invalidateQueries({ queryKey: ["inbox"] });
-    };
-    stream.onerror = () => {
-      stream.close();
-      setArriving("polling");
-    };
+    let opened: EventSource | null = null;
+    let wanted = true;
+    void streamOf(who, "/api/notifications/stream")
+      .then((stream) => {
+        if (!wanted) {
+          stream.close();
+          return;
+        }
+        opened = stream;
+        stream.onopen = () => {
+          void cache.invalidateQueries({ queryKey: ["inbox"] });
+        };
+        stream.onmessage = () => {
+          void cache.invalidateQueries({ queryKey: ["inbox"] });
+        };
+        stream.onerror = () => {
+          stream.close();
+          setArriving("polling");
+        };
+      })
+      .catch(() => {
+        if (wanted) {
+          setArriving("polling");
+        }
+      });
     return () => {
-      stream.close();
+      wanted = false;
+      opened?.close();
     };
   }, [who, cache]);
 

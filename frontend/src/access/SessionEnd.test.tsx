@@ -6,7 +6,7 @@ import { AccessProvider, developmentSession, useAccess } from "./access";
 import { useWeek } from "../api/week";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
-import { AN_INSTRUCTOR, ANNOUNCEMENT, show, signedInAs } from "../test/render";
+import { AN_INSTRUCTOR, ANNOUNCEMENT, A_STUDENT, show, signedInAs } from "../test/render";
 import { aReport, answering } from "../test/aDelivery";
 
 const REMEMBERED = "class-change-scheduler.who";
@@ -103,6 +103,34 @@ describe("when a session stops being one", () => {
         expect(JSON.stringify(query.queryKey)).not.toContain(AN_INSTRUCTOR.id);
       }
     });
+});
+
+describe("when the session behind the live stream is over", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    globalThis.sessionStorage.clear();
+  });
+
+  it("the stream does not hang waiting: they are back at sign-in", async () => {
+    signedInAs(A_STUDENT);
+    globalThis.EventSource = class {
+      close() { /* never opened */ }
+    } as unknown as typeof EventSource;
+    vi.spyOn(globalThis, "fetch").mockImplementation((to) => {
+      const path = typeof to === "string" ? to : to instanceof URL ? to.href : to.url;
+      if (path.endsWith("/stream-ticket")) {
+        return Promise.resolve(new Response("", { status: 401 }));
+      }
+      return Promise.resolve(new Response(
+        JSON.stringify({ items: [], page: 0, size: 20, total: 0, unread: 0 }),
+        { status: 200, headers: { "Content-Type": "application/json" } }));
+    });
+
+    show(<App />, "/inbox");
+
+    expect(await screen.findByRole("heading", { name: "Development sign-in" }))
+      .toBeVisible();
+  });
 });
 
 describe("when one session is replaced by another without a sign-out", () => {

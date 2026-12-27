@@ -34,11 +34,14 @@ class NotificationInboxController {
     private final StudentInbox inbox;
     private final InboxView view;
     private final NotificationStream live;
+    private final StreamTickets tickets;
 
-    NotificationInboxController(StudentInbox inbox, InboxView view, NotificationStream live) {
+    NotificationInboxController(StudentInbox inbox, InboxView view, NotificationStream live,
+                                StreamTickets tickets) {
         this.inbox = inbox;
         this.view = view;
         this.live = live;
+        this.tickets = tickets;
     }
 
     @GetMapping
@@ -50,6 +53,12 @@ class NotificationInboxController {
                 PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, LARGEST_PAGE)));
         return new InboxResponse(view.of(who.id(), found.getContent()), found.getNumber(),
                 found.getSize(), found.getTotalElements(), inbox.unreadCount(who.id()));
+    }
+
+    @PostMapping("/stream-ticket")
+    StreamTicketResponse ticketForTheStream(Caller.Student who) {
+        return new StreamTicketResponse(tickets.issueTo(who.id()),
+                StreamTickets.GOOD_FOR.toSeconds());
     }
 
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

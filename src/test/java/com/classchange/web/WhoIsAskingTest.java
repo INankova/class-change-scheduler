@@ -92,13 +92,13 @@ class WhoIsAskingTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void theLiveStreamTakesItsWatcherFromTheTokenAsEverythingElseDoes() throws Exception {
+    void theLiveStreamTakesItsWatcherFromATicketBecauseItCanCarryNoHeader() throws Exception {
         mvc.perform(get(STREAM).param("studentId", UUID.randomUUID().toString()))
                 .andExpect(status().isUnauthorized());
 
         mvc.perform(get(STREAM).with(jwt().jwt(token ->
                         token.subject(UUID.randomUUID().toString()).claim("role", "student"))))
-                .andExpect(request().asyncStarted());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -111,8 +111,19 @@ class WhoIsAskingTest extends AbstractIntegrationTest {
                 .isEqualTo("bearer");
         assertThat(api.at("/paths/~1api~1instructors~1me~1week/get/security/0")
                 .has("bearer-token")).isTrue();
-        assertThat(api.at("/paths/~1api~1notifications~1stream/get/security/0")
+        assertThat(api.at("/paths/~1api~1notifications~1stream-ticket/post/security/0")
                 .has("bearer-token")).isTrue();
         assertThat(api.at("/paths/~1api~1ack~1{token}/get").has("security")).isFalse();
+    }
+
+    @Test
+    void theDocumentNamesTheTicketTheStreamWantsInsteadOfATokenItCannotCarry()
+            throws Exception {
+        JsonNode stream = new ObjectMapper().readTree(mvc.perform(get("/v3/api-docs"))
+                .andReturn().getResponse().getContentAsString())
+                .at("/paths/~1api~1notifications~1stream/get");
+
+        assertThat(stream.has("security")).isFalse();
+        assertThat(stream.at("/parameters").findValuesAsText("name")).contains("ticket");
     }
 }

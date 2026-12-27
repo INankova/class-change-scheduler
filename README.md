@@ -38,6 +38,19 @@ The `dev` profile leaves the API open and takes the caller from an `X-Instructor
 deployment runs without it and needs `OIDC_JWKS_URI` pointing at the institution's key set;
 every call then carries a bearer token whose subject is the person's identifier.
 
+Two paths do not carry a bearer token, each for a reason.
+
+The live notice stream is opened by `EventSource`, which sends no headers. A signed-in student
+asks `POST /api/notifications/stream-ticket` for a ticket and opens the stream with it. The ticket
+is random, is good for thirty seconds, is spent the moment it is used, and is not the session's
+token: losing one costs the holder a single stream, not an account. It is held in memory, so more
+than one instance of the application would need somewhere shared to keep it.
+
+The acknowledgement link in an email, `GET /api/ack/{token}`, stays open on purpose. The signature
+in the link is the credential, and the people who follow it are reading mail, not signed in to
+anything. An expired one answers 410 and says so, a forged one 400, and a link whose change has
+since been withdrawn 404.
+
 The screens follow the same two settings. Given `VITE_OIDC_ISSUER` and `VITE_OIDC_CLIENT_ID` in
 `frontend/.env.local`, signing in redirects to that issuer and comes back with a token, and the
 app knows who someone is only from what the token says. With neither set, the sign-in screen says
