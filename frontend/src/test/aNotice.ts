@@ -59,9 +59,16 @@ export function anInbox(items: InboxCard[]): InboxResponse {
   };
 }
 
+export const A_TICKET = "a-ticket-the-server-handed-out";
+
 export function answering(inbox: InboxResponse) {
   return (to: RequestInfo | URL, init?: RequestInit) => {
     const path = typeof to === "string" ? to : to instanceof URL ? to.href : to.url;
+    if (path.endsWith("/stream-ticket")) {
+      return Promise.resolve(new Response(
+        JSON.stringify({ ticket: A_TICKET, secondsValid: 30 }),
+        { status: 200, headers: { "Content-Type": "application/json" } }));
+    }
     if (init?.method === "POST") {
       const changed = path.endsWith("/read")
         ? { ...inbox.items[0], readAt: "2026-04-11T09:00:00Z" }

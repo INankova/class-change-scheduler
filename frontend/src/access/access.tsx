@@ -80,9 +80,10 @@ async function answered(who: WhoIsAsking, path: string, init: RequestInit): Prom
   return answer;
 }
 
-export function streamOf(who: WhoIsAsking, path: string): EventSource {
-  const named = who.role === "instructor" ? "instructorId" : "studentId";
-  return new EventSource(`${path}?${named}=${encodeURIComponent(who.id)}`);
+export async function streamOf(who: WhoIsAsking, path: string): Promise<EventSource> {
+  const { ticket } = await request<{ ticket: string }>(who, `${path}-ticket`,
+    { method: "POST" });
+  return new EventSource(`${path}?ticket=${encodeURIComponent(ticket)}`);
 }
 
 export async function request<T>(who: WhoIsAsking, path: string,

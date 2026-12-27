@@ -1,6 +1,7 @@
 package com.classchange.web;
 
 import com.classchange.support.TheWebApp;
+import com.jayway.jsonpath.JsonPath;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -48,7 +49,9 @@ import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class LiveNoticeStreamTest extends AbstractIntegrationTest {
 
@@ -159,8 +162,8 @@ class LiveNoticeStreamTest extends AbstractIntegrationTest {
     }
 
     private MvcResult streamFor(UUID studentId) throws Exception {
-        MvcResult listening = mvc.perform(get("/api/notifications/stream").param("studentId",
-                        studentId.toString()))
+        MvcResult listening = mvc.perform(get("/api/notifications/stream")
+                        .param("ticket", aTicketFor(studentId)))
                 .andExpect(request().asyncStarted())
                 .andReturn();
         Instant giveUpAt = Instant.now().plus(LONG_ENOUGH);
@@ -169,6 +172,14 @@ class LiveNoticeStreamTest extends AbstractIntegrationTest {
         }
         assertThat(notices.onTheChannel()).isTrue();
         return listening;
+    }
+
+    private String aTicketFor(UUID studentId) throws Exception {
+        String given = mvc.perform(post("/api/notifications/stream-ticket")
+                        .header("X-Student-Id", studentId.toString()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(given, "$.ticket");
     }
 
     private String whatArrivedOn(MvcResult listening) throws Exception {

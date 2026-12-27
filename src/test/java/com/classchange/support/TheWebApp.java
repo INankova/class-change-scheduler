@@ -15,7 +15,6 @@ public final class TheWebApp {
 
     private static final String INSTRUCTOR_HEADER = "X-Instructor-Id";
     private static final String STUDENT_HEADER = "X-Student-Id";
-    private static final String WATCHER_PARAM = "studentId";
 
     private TheWebApp() {
     }
@@ -49,10 +48,6 @@ public final class TheWebApp {
             String student = request.getHeader(STUDENT_HEADER);
             if (student != null) {
                 return tokenFor(student, "student").postProcessRequest(request);
-            }
-            String watcher = request.getParameter(WATCHER_PARAM);
-            if (watcher != null) {
-                return tokenFor(watcher, "student").postProcessRequest(request);
             }
             return request;
         }

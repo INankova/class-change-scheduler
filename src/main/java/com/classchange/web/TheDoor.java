@@ -30,6 +30,7 @@ class TheDoor {
         return stateless(http)
                 .authorizeHttpRequests(who -> who
                         .requestMatchers(HttpMethod.GET, "/api/ack/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/notifications/stream").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/**").authenticated()

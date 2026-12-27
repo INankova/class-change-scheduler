@@ -3,7 +3,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import StudentInbox from "./StudentInbox";
 import { A_STUDENT, show, signedInAs } from "../test/render";
-import { ALREADY_BUSY, aMove, aNotice, anInbox, answering } from "../test/aNotice";
+import { ALREADY_BUSY, aMove, aNotice, anInbox, A_TICKET, answering } from "../test/aNotice";
 import { urlOf } from "../test/fetching";
 import type { InboxCard } from "../api/contract";
 
@@ -137,7 +137,8 @@ describe("the student's inbox", () => {
 
     await waitFor(() => { expect(fetching.mock.calls.length).toBeGreaterThan(sofar); });
     expect(FakeStream.last?.url).toBe(
-      `/api/notifications/stream?studentId=${encodeURIComponent(A_STUDENT.id)}`);
+      `/api/notifications/stream?ticket=${encodeURIComponent(A_TICKET)}`);
+    expect(FakeStream.last?.url).not.toContain(A_STUDENT.id);
   });
 
   it("asks again as soon as the stream is up, for anything that slipped in meanwhile", async () => {
