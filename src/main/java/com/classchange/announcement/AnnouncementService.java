@@ -49,13 +49,14 @@ public class AnnouncementService {
     private final RoomBookingService bookings;
     private final Proposals proposals;
     private final Journal journal;
+    private final WhoseClassItIs whose;
     private final Clock clock;
 
     AnnouncementService(AffectedStudentsService affected, ClassSessionRepository sessions,
                         ChangeAnnouncementRepository announcements,
                         ApplicationEventPublisher events, RoomRepository rooms,
                         RoomBookingService bookings, Proposals proposals, Journal journal,
-                        Clock clock,
+                        WhoseClassItIs whose, Clock clock,
                         @Value("${classchange.notification.makeup-hold}") Duration makeupHold,
                         @Value("${classchange.notification.reminder-min-interval}")
                         Duration remindAgainAfter) {
@@ -69,6 +70,7 @@ public class AnnouncementService {
         this.bookings = bookings;
         this.proposals = proposals;
         this.journal = journal;
+        this.whose = whose;
         this.clock = clock;
     }
 
@@ -78,6 +80,7 @@ public class AnnouncementService {
 
         ClassSession session = sessions.findById(change.sessionId())
                 .orElseThrow(() -> new UnknownSessionException(change.sessionId()));
+        whose.onlyTheirsToChange(session.getId(), change.actorInstructorId());
 
         if (change.type() == ChangeType.CANCELLATION
                 && sessions.existsByOriginSessionIdAndStatusIn(session.getId(), A_LIVE_MAKEUP)) {

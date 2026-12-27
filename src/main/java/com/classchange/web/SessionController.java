@@ -3,6 +3,7 @@ package com.classchange.web;
 import java.util.List;
 import java.util.UUID;
 
+import com.classchange.announcement.WhoseClassItIs;
 import com.classchange.scheduling.ClassSessionRepository;
 import com.classchange.scheduling.ScheduledHour;
 import com.classchange.scheduling.UnknownSessionException;
@@ -17,19 +18,20 @@ import org.springframework.web.bind.annotation.RestController;
 class SessionController {
 
     private final ClassSessionRepository sessions;
+    private final WhoseClassItIs whose;
     private final WeekView view;
 
-    SessionController(ClassSessionRepository sessions, WeekView view) {
+    SessionController(ClassSessionRepository sessions, WhoseClassItIs whose, WeekView view) {
         this.sessions = sessions;
+        this.whose = whose;
         this.view = view;
     }
 
     @GetMapping("/api/sessions/{sessionId}")
     WeekSession one(Caller.Instructor who,
                     @PathVariable UUID sessionId) {
-        ScheduledHour hour = sessions.findById(sessionId)
-                .filter(session -> who.id().equals(session.getInstructorId()))
-                .flatMap(session -> sessions.describe(sessionId))
+        whose.theirsToSee(sessionId, who.id());
+        ScheduledHour hour = sessions.describe(sessionId)
                 .orElseThrow(() -> new UnknownSessionException(sessionId));
         List<WeekSession> shown = view.of(List.of(hour));
         return shown.getFirst();
