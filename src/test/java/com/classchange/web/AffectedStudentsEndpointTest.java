@@ -51,6 +51,7 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
     private static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
     private static final LocalDate TERM_START = LocalDate.of(2026, 2, 16);
     private static final LocalDate SESSION_DATE = LocalDate.of(2026, 4, 14);
+    private static final UUID INSTRUCTOR = UUID.randomUUID();
 
     @Autowired
     private WebApplicationContext context;
@@ -104,7 +105,7 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
         UUID session = aSessionWithTwoGroupsAndThreeStudents();
 
         mvc.perform(get("/api/sessions/{id}/affected-students", session)
-                        .header("X-Instructor-Id", UUID.randomUUID()))
+                        .header("X-Instructor-Id", INSTRUCTOR))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sessionId").value(session.toString()))
                 .andExpect(jsonPath("$.on").value("2026-04-14"))
@@ -121,7 +122,7 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
         UUID session = aSessionWithTwoGroupsAndThreeStudents();
 
         mvc.perform(get("/api/sessions/{id}/affected-students", session)
-                        .header("X-Instructor-Id", UUID.randomUUID()))
+                        .header("X-Instructor-Id", INSTRUCTOR))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("@example.edu"))))
                 .andExpect(jsonPath("$.students").doesNotExist());
@@ -130,7 +131,7 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
     @Test
     void anUnknownSessionAnswersNotFound() throws Exception {
         mvc.perform(get("/api/sessions/{id}/affected-students", UUID.randomUUID())
-                        .header("X-Instructor-Id", UUID.randomUUID()))
+                        .header("X-Instructor-Id", INSTRUCTOR))
                 .andExpect(status().isNotFound());
     }
 
@@ -146,15 +147,15 @@ class AffectedStudentsEndpointTest extends AbstractIntegrationTest {
         UUID buildingId = buildings.saveAndFlush(new Building("NORTH")).getId();
         UUID roomId = rooms.saveAndFlush(new Room("N-101", buildingId, 40, Set.of())).getId();
         UUID courseId = courses.saveAndFlush(new Course("DB101", "Databases")).getId();
-        UUID instructor = UUID.randomUUID();
+
 
         Set<UUID> groupIds = new LinkedHashSet<>(Set.of(cs2a.getId(), cs2b.getId()));
-        UUID seriesId = allSeries.saveAndFlush(new ClassSeries(courseId, instructor, termId,
+        UUID seriesId = allSeries.saveAndFlush(new ClassSeries(courseId, INSTRUCTOR, termId,
                 DayOfWeek.TUESDAY, LocalTime.of(10, 0), Duration.ofMinutes(90), roomId,
                 groupIds, Set.of())).getId();
 
         ZonedDateTime start = ZonedDateTime.of(SESSION_DATE, LocalTime.of(10, 0), SOFIA);
-        return sessions.saveAndFlush(new ClassSession(seriesId, instructor, start,
+        return sessions.saveAndFlush(new ClassSession(seriesId, INSTRUCTOR, start,
                 start.plusMinutes(90), null, SessionStatus.SCHEDULED)).getId();
     }
 

@@ -182,9 +182,10 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
                           ChangeAnnouncementRepository announcements,
                           ApplicationEventPublisher events, RoomRepository rooms,
                           RoomBookingService bookings, Proposals proposals, Journal journal,
-                          Clock clock, Duration makeupHold, Duration remindAgainAfter) {
+                          WhoseClassItIs whose, Clock clock, Duration makeupHold,
+                          Duration remindAgainAfter) {
             super(affected, sessions, announcements, events, rooms, bookings, proposals, journal,
-                    clock, makeupHold, remindAgainAfter);
+                    whose, clock, makeupHold, remindAgainAfter);
         }
 
         @Override
@@ -206,12 +207,13 @@ class MakeupHoldFailureTest extends AbstractIntegrationTest {
         AnnouncementService unreliableRelease(AffectedStudentsService affected,
                 ClassSessionRepository sessions, ChangeAnnouncementRepository announcements,
                 ApplicationEventPublisher events, RoomRepository rooms,
-                RoomBookingService bookings, Proposals proposals, Journal journal, Clock clock,
+                RoomBookingService bookings, Proposals proposals, Journal journal,
+                WhoseClassItIs whose, Clock clock,
                 @Value("${classchange.notification.makeup-hold}") Duration makeupHold,
                 @Value("${classchange.notification.reminder-min-interval}")
                 Duration remindAgainAfter) {
             return new FailsAfterWriting(affected, sessions, announcements, events, rooms,
-                    bookings, proposals, journal, clock, makeupHold, remindAgainAfter);
+                    bookings, proposals, journal, whose, clock, makeupHold, remindAgainAfter);
         }
     }
 }
