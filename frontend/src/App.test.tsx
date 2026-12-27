@@ -10,7 +10,7 @@ describe("where each persona lands", () => {
     signedInAs(null);
     show(<App />, "/week");
 
-    expect(await screen.findByRole("heading", { name: "Who are you?" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Development sign-in" })).toBeVisible();
   });
 
   it("starts an instructor on the week", async () => {

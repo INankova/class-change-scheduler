@@ -1,13 +1,23 @@
-import { createContext, use, useCallback, useMemo, useState } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { claimsIn } from "./claims";
 
 const INSTRUCTOR_HEADER = "X-Instructor-Id";
 const STUDENT_HEADER = "X-Student-Id";
 const REMEMBERED = "class-change-scheduler.who";
 
-export type WhoIsAsking =
-  | { readonly role: "instructor"; readonly id: string }
-  | { readonly role: "student"; readonly id: string };
+export type Role = "instructor" | "student";
+
+export type Credential =
+  | { readonly kind: "token"; readonly token: string }
+  | { readonly kind: "development" };
+
+export type WhoIsAsking = {
+  readonly role: Role;
+  readonly id: string;
+  readonly credential: Credential;
+};
 
 type Access = {
   readonly who: WhoIsAsking | null;
@@ -17,7 +27,23 @@ type Access = {
 
 const AccessContext = createContext<Access | null>(null);
 
+export function sessionFrom(token: string): WhoIsAsking {
+  const claims = claimsIn(token);
+  const role = claims.role.toLowerCase();
+  if (role !== "instructor" && role !== "student") {
+    throw new Error(`this token is for a ${claims.role}, and this app serves neither`);
+  }
+  return { role, id: claims.sub, credential: { kind: "token", token } };
+}
+
+export function developmentSession(role: Role, id: string): WhoIsAsking {
+  return { role, id, credential: { kind: "development" } };
+}
+
 export function headersOf(who: WhoIsAsking): Record<string, string> {
+  if (who.credential.kind === "token") {
+    return { Authorization: `Bearer ${who.credential.token}` };
+  }
   return who.role === "instructor"
     ? { [INSTRUCTOR_HEADER]: who.id }
     : { [STUDENT_HEADER]: who.id };
@@ -30,12 +56,24 @@ export class ServerRefused extends Error {
   }
 }
 
+const listeners = new Set<() => void>();
+
+export function theSessionIsOver(): void {
+  globalThis.sessionStorage.removeItem(REMEMBERED);
+  for (const told of listeners) {
+    told();
+  }
+}
+
 async function answered(who: WhoIsAsking, path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   for (const [name, value] of Object.entries(headersOf(who))) {
     headers.set(name, value);
   }
   const answer = await fetch(path, { ...init, headers });
+  if (answer.status === 401) {
+    theSessionIsOver();
+  }
   if (!answer.ok) {
     throw new ServerRefused(answer.status, await answer.text());
   }
@@ -72,15 +110,26 @@ function remembered(): WhoIsAsking | null {
 
 export function AccessProvider({ children }: { readonly children: ReactNode }) {
   const [who, setWho] = useState<WhoIsAsking | null>(remembered);
+  const cache = useQueryClient();
+
+  const forget = useCallback(() => {
+    setWho(null);
+    cache.clear();
+  }, [cache]);
+
+  useEffect(() => {
+    listeners.add(forget);
+    return () => { listeners.delete(forget); };
+  }, [forget]);
 
   const signIn = useCallback((asking: WhoIsAsking) => {
     globalThis.sessionStorage.setItem(REMEMBERED, JSON.stringify(asking));
+    cache.clear();
     setWho(asking);
-  }, []);
+  }, [cache]);
 
   const signOut = useCallback(() => {
-    globalThis.sessionStorage.removeItem(REMEMBERED);
-    setWho(null);
+    theSessionIsOver();
   }, []);
 
   const access = useMemo(() => ({ who, signIn, signOut }), [who, signIn, signOut]);

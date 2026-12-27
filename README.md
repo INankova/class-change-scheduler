@@ -38,6 +38,11 @@ The `dev` profile leaves the API open and takes the caller from an `X-Instructor
 deployment runs without it and needs `OIDC_JWKS_URI` pointing at the institution's key set;
 every call then carries a bearer token whose subject is the person's identifier.
 
+The screens follow the same two settings. Given `VITE_OIDC_ISSUER` and `VITE_OIDC_CLIENT_ID` in
+`frontend/.env.local`, signing in redirects to that issuer and comes back with a token, and the
+app knows who someone is only from what the token says. With neither set, the sign-in screen says
+so and asks for an account id instead, which only a server running `dev` will accept.
+
 Build and test:
 
 ```powershell
@@ -63,12 +68,19 @@ build, not by convention.
 
 ## Status
 
-Early development. The timetable is complete: people and groups with dated membership, terms and
-the academic calendar, rooms with features and capacity, bookings the database itself keeps from
-overlapping, and recurring class series that materialise into sessions across daylight-saving
-changes. A demo term loads from a fixture, and instructors can read their week over HTTP.
+Early development, but most of it works. The timetable is complete: people and groups with dated
+membership, terms and the academic calendar, rooms with features and capacity, bookings the
+database itself keeps from overlapping, and recurring class series that materialise into sessions
+across daylight-saving changes.
 
-Nothing announces anything yet. Cancellations, notifications and the make-up suggestion algorithm
-are the next three milestones.
+An instructor can cancel, reschedule or report an absence; the students affected are worked out
+from the timetable and told in the app and by email, with reminders for whoever has not opened it
+and a record of who did. Make-up hours are ranked against the instructor's availability, every
+affected group's, and what rooms are free, and an hour the instructor picks by hand is answered
+with what stands in its way. The API is shut to anyone it cannot name, and a class is only its own
+instructor's to change.
+
+Still to come: the live notice stream is the one path still outside the lock, there is no colleague
+picker and no way to see rooms, and nobody can set their own blackout hours yet.
 
 Each commit names the step it completes, so the commit history is the progress record.

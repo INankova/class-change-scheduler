@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
+import Callback from "./access/Callback";
 import RequiresAccess from "./access/RequiresAccess";
 import SignIn from "./access/SignIn";
 import Delivery from "./screens/Delivery";
@@ -22,6 +23,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Start />} />
       <Route path="/sign-in" element={<SignIn />} />
+      <Route path="/callback" element={<Callback />} />
       <Route element={<RequiresAccess role="instructor" />}>
         <Route path="/week" element={<InstructorWeek />} />
         <Route path="/sessions/:sessionId/report" element={<ReportChange />} />
