@@ -24,7 +24,7 @@ docker compose up -d
 ```
 
 ```powershell
-.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local
+.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local,dev
 ```
 
 | | |
@@ -32,6 +32,11 @@ docker compose up -d
 | Application | http://localhost:8080 |
 | Health | http://localhost:8080/actuator/health |
 | Captured email (from M3) | http://localhost:8025 |
+
+The `dev` profile leaves the API open and takes the caller from an `X-Instructor-Id` or
+`X-Student-Id` header, which is what makes it usable without an identity provider. A real
+deployment runs without it and needs `OIDC_JWKS_URI` pointing at the institution's key set;
+every call then carries a bearer token whose subject is the person's identifier.
 
 Build and test:
 

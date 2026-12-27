@@ -1,4 +1,9 @@
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${OIDC_JWKS_URI:http://localhost:9999/no-issuer-is-configured}
   application:
     name: class-change-scheduler
 

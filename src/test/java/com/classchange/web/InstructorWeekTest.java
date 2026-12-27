@@ -1,5 +1,6 @@
 package com.classchange.web;
 
+import com.classchange.support.TheWebApp;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -37,7 +38,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,7 +97,7 @@ class InstructorWeekTest extends AbstractIntegrationTest {
     @BeforeEach
     @AfterEach
     void emptyTheSchema() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = TheWebApp.signedInAsTheRequestSays(context);
         jdbc.execute("""
                 TRUNCATE suppressed_address, notification_delivery, notification,
                          announcement_journal, change_announcement, class_session, class_series_group,
@@ -207,9 +207,9 @@ class InstructorWeekTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void aRequestWithoutAnInstructorIsRefused() throws Exception {
+    void aRequestThatNamesNobodyIsTurnedAwayAtTheDoor() throws Exception {
         mvc.perform(get(WEEK).param("from", "2026-03-16"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

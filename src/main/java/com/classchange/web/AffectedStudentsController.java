@@ -23,7 +23,7 @@ class AffectedStudentsController {
     }
 
     @GetMapping("/api/sessions/{sessionId}/affected-students")
-    AffectedStudentsResponse ofSession(@PathVariable UUID sessionId) {
+    AffectedStudentsResponse ofSession(@PathVariable UUID sessionId, Caller.Instructor who) {
         AffectedAudience audience = affected.forSession(sessionId);
         return new AffectedStudentsResponse(audience.sessionId(), audience.on(), audience.groups(),
                 audience.distinctCount(),
